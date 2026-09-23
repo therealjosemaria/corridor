@@ -360,6 +360,7 @@ export function finalizeRide(db: Db, publicIdValue: string, rider: Session, driv
   if (!row || row.rider_session_id !== rider.id) throw new Error("RIDE_ACCESS_DENIED");
   if (row.status === "COMPLETED") return viewForRow(db, row, true, now);
   if (row.status !== "ACTIVE") throw new Error("RIDE_NOT_ACTIVE");
+  if (row.recovery_prompted_at != null && row.resumed_at == null) throw new Error("RECOVERY_REQUIRED");
   if (!row.started_at) throw new Error("RIDE_NOT_STARTED");
   const nowValue = nowIso(now);
   const durationSeconds = Math.max(0, Math.floor((now.getTime() - new Date(row.started_at).getTime()) / 1000));

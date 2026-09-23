@@ -33,10 +33,11 @@ export function recordLocation(db: Db, publicId: string, rider: Session, input: 
   if (input.speedMps != null && (!Number.isFinite(input.speedMps) || input.speedMps < 0)) throw new Error("LOCATION_INVALID");
   if (input.accuracyMeters != null && input.accuracyMeters > MAX_ACCURACY_METERS) throw new Error("LOCATION_ACCURACY_REJECTED");
 
-  const ride = db.prepare("SELECT id, status, rider_session_id, distance_meters FROM rides WHERE public_id = ?").get(publicId) as { id: string; status: string; rider_session_id: string; distance_meters: number } | undefined;
+  const ride = db.prepare("SELECT id, status, rider_session_id, distance_meters, recovery_prompted_at, resumed_at FROM rides WHERE public_id = ?").get(publicId) as { id: string; status: string; rider_session_id: string; distance_meters: number; recovery_prompted_at: string | null; resumed_at: string | null } | undefined;
   if (!ride) throw new Error("RIDE_NOT_FOUND");
   if (ride.rider_session_id !== rider.id) throw new Error("RIDE_ACCESS_DENIED");
   if (ride.status !== "ACTIVE") throw new Error("RIDE_NOT_ACTIVE");
+  if (ride.recovery_prompted_at != null && ride.resumed_at == null) throw new Error("RECOVERY_REQUIRED");
 
   const duplicate = db.prepare("SELECT cumulative_distance_meters FROM ride_points WHERE ride_id = ? AND client_sample_id = ?").get(ride.id, input.clientSampleId) as { cumulative_distance_meters: number } | undefined;
   if (duplicate) return { accepted: true, duplicate: true, distanceMeters: Math.round(duplicate.cumulative_distance_meters) };

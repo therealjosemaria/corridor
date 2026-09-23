@@ -4,7 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { openDatabase } from "../server/db";
-import { beginRide, createRide, findSession, getRide, initializeCoreSchema, joinRide, pairRide } from "../server/core";
+import { beginRide, createRide, finalizeRide, findSession, getRide, initializeCoreSchema, joinRide, pairRide } from "../server/core";
+import { recordLocation } from "../server/location";
 import { expireRecoveryPrompts, heartbeat, markStartup, promptActiveRides, RECOVERY_WINDOW_MS, resumeRide, interruptRide } from "../server/recovery";
 
 function harness() {
@@ -63,6 +64,14 @@ test("declining or timing out recovery produces terminal INTERRUPTED without a f
     const ride = activeRide(h);
     const start = new Date();
     promptActiveRides(h.db, start);
+    assert.throws(() => finalizeRide(h.db, ride.publicId, ride.rider, "0412 345 678", new Date(start.getTime() + 1000)), /RECOVERY_REQUIRED/);
+    assert.throws(() => recordLocation(h.db, ride.publicId, ride.rider, {
+      clientSampleId: "blocked-during-recovery",
+      latitude: -33.8688,
+      longitude: 151.2093,
+      accuracyMeters: 5,
+      recordedAt: start.toISOString(),
+    }), /RECOVERY_REQUIRED/);
     assert.deepEqual(interruptRide(h.db, ride.publicId, ride.rider, "RIDER_DECLINED_RESUME", new Date(start.getTime() + 1000)), {
       publicId: ride.publicId,
       status: "INTERRUPTED",
@@ -81,4 +90,3 @@ test("declining or timing out recovery produces terminal INTERRUPTED without a f
     h.close();
   }
 });
-
