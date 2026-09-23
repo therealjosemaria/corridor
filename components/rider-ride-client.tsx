@@ -87,16 +87,19 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
       setError("Location is not available in this browser. The ride can continue, but distance may not update.");
       return;
     }
+    let active = true;
+    let uploading = false;
     let latest: GeolocationPosition | null = null;
-    const watchId = navigator.geolocation.watchPosition((position) => {
-      latest = position;
-    }, () => {
-      setError("Location permission is unavailable. The ride can continue, but distance may not update.");
-    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 });
-    const timer = window.setInterval(() => {
-      if (!latest) return;
-      const position = latest;
-      latest = null;
+    const locationOptions = { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 };
+    const locationError = () => {
+      if (active) setError("Location permission is unavailable. The ride can continue, but distance may not update.");
+    };
+    const submit = (position: GeolocationPosition) => {
+      if (uploading) {
+        latest = position;
+        return;
+      }
+      uploading = true;
       void corridorApi(`/api/rides/${encodeURIComponent(publicId)}/location`, {
         method: "POST",
         body: JSON.stringify({
@@ -107,13 +110,37 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
           speedMps: position.coords.speed == null || !Number.isFinite(position.coords.speed) ? null : Math.max(0, position.coords.speed),
           recordedAt: new Date(position.timestamp).toISOString(),
         }),
-      }).then(() => refresh()).catch((reason) => {
-        if (reason instanceof ApiError && reason.code.startsWith("LOCATION_")) setMessage("A GPS sample was skipped; the ride continues.");
+      }).then(() => {
+        if (active) void refresh();
+      }).catch((reason) => {
+        if (active && reason instanceof ApiError && reason.code.startsWith("LOCATION_")) setMessage("A GPS sample was skipped; the ride continues.");
+      }).finally(() => {
+        uploading = false;
       });
+    };
+    const watchId = navigator.geolocation.watchPosition((position) => {
+      latest = position;
+    }, locationError, locationOptions);
+    const timer = window.setInterval(() => {
+      if (!latest) return;
+      const position = latest;
+      latest = null;
+      submit(position);
     }, 10000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        navigator.geolocation.getCurrentPosition((position) => {
+          latest = null;
+          submit(position);
+        }, locationError, locationOptions);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
+      active = false;
       navigator.geolocation.clearWatch(watchId);
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [publicId, refresh, ride?.recoveryRequired, ride?.status]);
 

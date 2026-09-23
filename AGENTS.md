@@ -94,6 +94,8 @@ For the first physical trial, use a roughly 10-second location-sampling interval
 
 The browser MVP cannot guarantee location collection while the rider locks the device or backgrounds CORRIDOR. During an active ride, offer a rider-controlled screen wake lock when supported, visibly warn when the page has been backgrounded, and instruct the rider to keep the active ride page visible and unlocked. A wake lock prevents ordinary automatic screen locking only; it cannot override a manual lock or keep browser GPS reliable after the user switches apps.
 
+When the active rider page becomes visible again, request and persist a fresh location immediately. The server adds the straight-line segment from the last accepted point to this returned point, subject to normal accuracy and impossible-jump filtering. This recovers a lower-bound distance for the gap, but cannot reconstruct unobserved detours or claim the exact route travelled while the browser was suspended.
+
 The map needs no destination search, routing, ETA, turn-by-turn navigation, or route optimization. Leaflet/OpenStreetMap or an equivalent lightweight solution is sufficient for the first slice, subject to normal tile and attribution requirements.
 
 ## Fare and payment semantics
