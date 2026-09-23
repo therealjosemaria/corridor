@@ -7,12 +7,38 @@ import { ApiError, corridorApi } from "@/lib/api-client";
 type CreateResponse = { sessionToken?: string; existing: boolean; ride: { publicId: string; qrUrl: string | null } };
 type ExistingRide = { publicId: string; status: "READY" | "ACTIVE" | "COMPLETED" | "INTERRUPTED" | "EXPIRED" };
 type ExistingDriverRide = { publicId: string; status: "READY" | "ACTIVE" } | null;
+const SERVICE_UNAVAILABLE_MESSAGE = "CORRIDOR is temporarily unavailable. Please try again shortly.";
 
 export default function HomeClient() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [existingRide, setExistingRide] = useState<ExistingRide | null>(null);
   const [existingDriverRide, setExistingDriverRide] = useState<ExistingDriverRide>(null);
+  const [serviceAvailable, setServiceAvailable] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const checkHealth = async () => {
+      try {
+        await corridorApi<{ status: string }>("/api/health");
+        if (active) {
+          setServiceAvailable(true);
+          setError((current) => current === SERVICE_UNAVAILABLE_MESSAGE ? null : current);
+        }
+      } catch {
+        if (active) {
+          setServiceAvailable(false);
+          setError(SERVICE_UNAVAILABLE_MESSAGE);
+        }
+      }
+    };
+    void checkHealth();
+    const timer = window.setInterval(() => void checkHealth(), 10000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     void corridorApi<{ rides: ExistingRide[] }>("/api/rides/history")
@@ -35,7 +61,12 @@ export default function HomeClient() {
       if (result.ride.qrUrl) localStorage.setItem(`corridor:qr:${result.ride.publicId}`, result.ride.qrUrl);
       window.location.assign(`/ride/${encodeURIComponent(result.ride.publicId)}`);
     } catch (reason) {
-      setError(reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE" ? "CORRIDOR is temporarily unavailable. Please try again shortly." : "We could not start a ride. Please try again.");
+      if (reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE") {
+        setServiceAvailable(false);
+        setError(SERVICE_UNAVAILABLE_MESSAGE);
+      } else {
+        setError("We could not start a ride. Please try again.");
+      }
       setBusy(false);
     }
   }
@@ -43,8 +74,8 @@ export default function HomeClient() {
   return (
     <>
       <h1 className="text-4xl font-semibold leading-tight tracking-tight">Hop in, share the ride.</h1>
-      <button className="mt-8 min-h-14 w-full rounded-xl bg-slate-950 px-5 text-base font-semibold text-white transition hover:bg-slate-800 disabled:cursor-wait disabled:opacity-60" disabled={busy} onClick={begin}>
-        {busy ? "Preparing…" : existingRide ? "CONTINUE RIDE" : "BEGIN RIDE"}
+      <button className="mt-8 min-h-14 w-full rounded-xl bg-slate-950 px-5 text-base font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || serviceAvailable !== true} onClick={begin}>
+        {busy ? "Preparing…" : serviceAvailable === null ? "Checking connection…" : existingRide ? "CONTINUE RIDE" : "BEGIN RIDE"}
       </button>
       {existingRide ? <Link className="mt-4 block rounded-xl border border-blue-200 bg-blue-50 p-4 text-center text-sm font-semibold text-blue-900" href={`/ride/${encodeURIComponent(existingRide.publicId)}`}>Continue current ride · {existingRide.publicId}</Link> : null}
       {existingDriverRide ? <Link className="mt-4 block rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-center text-sm font-semibold text-emerald-900" href={`/join/${encodeURIComponent(existingDriverRide.publicId)}`}>Continue active driver ride · {existingDriverRide.publicId}</Link> : null}
