@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import CorridorShell from "@/components/corridor-shell";
+import RideMeter from "@/components/ride-meter";
 import { useLiveDuration } from "@/components/use-live-duration";
 import { ApiError, corridorApi } from "@/lib/api-client";
 
@@ -122,12 +123,11 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
   return (
     <CorridorShell>
       <p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Driver</p>
-      <h1 className="mt-3 text-3xl font-semibold tracking-tight">{header.title}</h1>
-      {header.description ? <p className="mt-3 text-sm leading-6 text-slate-600">{header.description}</p> : null}
+      {ride?.status !== "ACTIVE" ? <><h1 className="mt-3 text-3xl font-semibold tracking-tight">{header.title}</h1>{header.description ? <p className="mt-3 text-sm leading-6 text-slate-600">{header.description}</p> : null}</> : null}
       {code && waitingForCode ? <div className="mt-8 rounded-2xl bg-slate-950 p-7 text-center text-white"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">Tell the rider</p><p className="mt-3 text-6xl font-semibold tracking-[0.28em]">{code}</p></div> : null}
       {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <button className="mt-8 min-h-14 w-full rounded-xl bg-slate-950 px-5 text-base font-semibold text-white disabled:opacity-50" disabled={busy} onClick={begin}>{busy ? "Starting…" : "BEGIN RIDE"}</button> : null}
       {waitingForCode ? <p className="mt-6 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">Waiting for the rider to confirm the code.</p> : null}
-      {ride?.status === "ACTIVE" ? <section className="mt-6"><div className="rounded-2xl bg-slate-950 p-5 text-white"><p className={`text-xs font-semibold uppercase tracking-[0.16em] ${connectionHealthy ? "text-emerald-300" : "text-amber-300"}`}>{connectionHealthy ? "Ride in progress" : "Last known reading"}</p><div className="mt-5 grid grid-cols-3 gap-3 text-center"><Metric value={formatDuration(displayDuration)} label="time" /><Metric value={(ride.distanceMeters / 1000).toFixed(2)} label="km" /><Metric value={formatFare(ride.fareCents)} label="fare" /></div><p className="mt-5 text-center text-xs leading-5 text-slate-400">{connectionHealthy ? "This is the current calculated fare. CORRIDOR does not process payment." : "Trying to reconnect. These readings will not update until CORRIDOR responds."}</p></div><div className="mt-4"><RideMap points={ride.points} /></div></section> : null}
+      {ride?.status === "ACTIVE" ? <section className="mt-6"><RideMeter durationSeconds={displayDuration} distanceMeters={ride.distanceMeters} fareCents={ride.fareCents} connectionHealthy={connectionHealthy} /><div className="mt-4"><RideMap points={ride.points} /></div></section> : null}
       {ride?.status === "INTERRUPTED" ? <section className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-red-700">Trip interrupted</p><p className="mt-3 text-sm leading-6 text-red-900">This failure has been recorded. CORRIDOR will look into it immediately. Sorry for the inconvenience.</p>{ride.feedbackSubmitted ? <p className="mt-4 text-sm font-medium text-red-800">Your message has already been recorded. Thank you.</p> : <><p className="mt-4 text-sm leading-6 text-red-900">Would you like to tell us what happened? Your message may help us find the solution faster.</p><textarea className="mt-4 min-h-28 w-full rounded-xl border border-red-200 bg-white p-3 text-sm" maxLength={300} placeholder="Optional message (300 characters maximum)" value={feedback} onChange={(event) => setFeedback(event.target.value)} /><p className="mt-2 text-right text-xs text-red-700">{feedback.length}/300</p><button className="mt-3 min-h-12 w-full rounded-xl bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-50" disabled={feedbackBusy || !feedback.trim()} onClick={submitFeedback}>{feedbackBusy ? "Recording…" : "SUBMIT MESSAGE"}</button>{feedbackMessage ? <p className="mt-3 text-sm text-red-800">{feedbackMessage}</p> : null}</>}</section> : null}
       {error ? <p className="mt-6 rounded-lg bg-red-50 p-3 text-sm leading-6 text-red-800">{error}</p> : null}
     </CorridorShell>
@@ -137,20 +137,6 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
 function driverHeader(ride: Ride | null) {
   if (!ride || ride.pairingStatus === "PENDING") return { title: "Confirm the rider", description: "Tell them the code below. They will enter it to confirm this pairing." };
   if (ride.status === "READY" && ride.pairingStatus === "PAIRED") return { title: "You are paired", description: "The rider confirmed you. Begin only when it is safe to drive." };
-  if (ride.status === "ACTIVE") return { title: "Ride in progress", description: "The rider's phone records the journey. Your meter and map follow it live." };
+  if (ride.status === "ACTIVE") return { title: "Ride in progress", description: null };
   return { title: "Trip interrupted", description: "CORRIDOR could not confirm that this trip continued." };
-}
-
-function Metric({ value, label }: { value: string; label: string }) {
-  return <div><p className="text-2xl font-semibold tabular-nums">{value}</p><p className="mt-1 text-xs text-slate-400">{label}</p></div>;
-}
-
-function formatDuration(seconds: number) {
-  const minutes = Math.floor(seconds / 60).toString().padStart(2, "0");
-  const remainder = (seconds % 60).toString().padStart(2, "0");
-  return `${minutes}:${remainder}`;
-}
-
-function formatFare(cents: number | null) {
-  return cents == null ? "—" : `A$${(cents / 100).toFixed(2)}`;
 }
