@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import CorridorShell from "@/components/corridor-shell";
 import RideQr from "@/components/ride-qr";
 import { useLiveDuration } from "@/components/use-live-duration";
+import { useScreenWakeLock } from "@/components/use-screen-wake-lock";
 import { ApiError, corridorApi } from "@/lib/api-client";
 
 const RideMap = dynamic(() => import("@/components/ride-map"), {
@@ -55,7 +56,11 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
   const [payIdType, setPayIdType] = useState<PayIdType>("MOBILE");
   const [settlementMethod, setSettlementMethod] = useState<SettlementMethod>("NOT_RECORDED");
   const [connectionHealthy, setConnectionHealthy] = useState(true);
-  const displayDuration = useLiveDuration(ride?.startedAt ?? null, ride?.durationSeconds ?? 0, ride?.status === "ACTIVE" && !ride.recoveryRequired && connectionHealthy);
+  const [keepScreenAwake, setKeepScreenAwake] = useState(false);
+  const [backgroundedDuringRide, setBackgroundedDuringRide] = useState(false);
+  const activeRide = ride?.status === "ACTIVE" && !ride.recoveryRequired;
+  const displayDuration = useLiveDuration(ride?.startedAt ?? null, ride?.durationSeconds ?? 0, activeRide && connectionHealthy);
+  const wakeLock = useScreenWakeLock(activeRide && keepScreenAwake);
 
   const refresh = useCallback(async () => {
     try {
@@ -111,6 +116,19 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
       window.clearInterval(timer);
     };
   }, [publicId, refresh, ride?.recoveryRequired, ride?.status]);
+
+  useEffect(() => {
+    if (!activeRide) {
+      setKeepScreenAwake(false);
+      setBackgroundedDuringRide(false);
+      return;
+    }
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "visible") setBackgroundedDuringRide(true);
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [activeRide]);
 
   async function pair() {
     setBusy(true);
@@ -207,7 +225,7 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
       {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <p className="mt-6 rounded-xl bg-emerald-50 p-4 text-sm font-medium text-emerald-800">Driver paired. They can now begin the ride.</p> : null}
       {ride?.recoveryRequired ? <section className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-amber-800">Connection interrupted</p><p className="mt-3 text-sm leading-6 text-amber-900">The server restarted while this ride was active. Is the ride still happening?</p><div className="mt-4 grid grid-cols-2 gap-3"><button className="min-h-12 rounded-xl bg-slate-950 px-3 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} onClick={resume}>RESUME RIDE</button><button className="min-h-12 rounded-xl border border-amber-700 px-3 text-sm font-semibold text-amber-900 disabled:opacity-50" disabled={busy} onClick={interrupt}>END AS INTERRUPTED</button></div></section> : null}
 
-      {ride?.status === "ACTIVE" ? <section className="mt-6"><Meter durationSeconds={displayDuration} distanceMeters={ride.distanceMeters} fareCents={ride.fareCents} muted={ride.recoveryRequired || !connectionHealthy} /><div className="mt-4"><RideMap points={ride.points} /></div></section> : null}
+      {ride?.status === "ACTIVE" ? <section className="mt-6"><Meter durationSeconds={displayDuration} distanceMeters={ride.distanceMeters} fareCents={ride.fareCents} muted={ride.recoveryRequired || !connectionHealthy} /><section className="mt-4 rounded-2xl border border-slate-200 p-4"><div className="flex items-center justify-between gap-4"><div><h2 className="font-semibold text-slate-950">Keep screen on</h2><p className="mt-1 text-sm leading-5 text-slate-600">Keep CORRIDOR visible and unlocked while the ride is active.</p></div><button className={`min-h-11 shrink-0 rounded-xl px-4 text-sm font-semibold disabled:opacity-50 ${keepScreenAwake ? "bg-blue-700 text-white" : "border border-slate-300 text-slate-800"}`} disabled={wakeLock.state === "UNAVAILABLE"} onClick={() => setKeepScreenAwake((current) => !current)}>{keepScreenAwake ? "ON" : "TURN ON"}</button></div>{keepScreenAwake ? <p className={`mt-3 text-xs leading-5 ${wakeLock.state === "ACTIVE" ? "text-emerald-700" : "text-amber-800"}`}>{wakeLock.state === "ACTIVE" ? "Screen wake lock is active. Your screen should stay on while CORRIDOR remains visible." : wakeLock.state === "PAUSED" ? "Screen wake lock pauses when CORRIDOR is not visible." : "The browser could not keep the screen awake. Keep this page open and unlocked."}</p> : null}{wakeLock.state === "UNAVAILABLE" ? <p className="mt-3 text-xs leading-5 text-amber-800">This browser does not support keeping the screen awake. Keep this page open and unlocked.</p> : null}{backgroundedDuringRide ? <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm leading-5 text-amber-900">CORRIDOR was in the background. Location updates may have paused; keep this page in front while travelling.</p> : null}</section><div className="mt-4"><RideMap points={ride.points} /></div></section> : null}
       {ride?.status === "ACTIVE" && !ride.recoveryRequired ? <section className="mt-5 rounded-2xl border border-slate-200 p-5"><h2 className="text-lg font-semibold">When you get off</h2><p className="mt-2 text-sm leading-6 text-slate-600">Choose a payment method to keep with this ride. CORRIDOR records the fare, but never confirms an external payment.</p><div className="mt-4 grid grid-cols-3 gap-2">{(["PAYID", "CASH", "OTHER"] as const).map((method) => <button key={method} className={`min-h-12 rounded-xl border px-2 text-sm font-semibold ${settlementMethod === method ? "border-blue-700 bg-blue-50 text-blue-800" : "border-slate-200 text-slate-700"}`} onClick={() => setSettlementMethod(method)}>{settlementLabels[method]}</button>)}</div>{settlementMethod === "PAYID" ? <><label className="mt-5 block text-sm font-medium text-slate-800">PayID type <span className="font-normal text-slate-500">(optional)</span></label><div className="mt-2 grid grid-cols-3 gap-2">{(["MOBILE", "EMAIL", "OTHER"] as const).map((type) => <button key={type} className={`min-h-11 rounded-xl border px-2 text-sm font-semibold ${payIdType === type ? "border-blue-700 bg-blue-50 text-blue-800" : "border-slate-200 text-slate-700"}`} onClick={() => setPayIdType(type)}>{payIdTypeDetails[type].label}</button>)}</div><label className="mt-5 block text-sm font-medium text-slate-800" htmlFor="driver-payid">Driver {payIdTypeDetails[payIdType].label} PayID <span className="font-normal text-slate-500">(optional)</span></label><input id="driver-payid" className="mt-2 h-14 w-full rounded-xl border border-slate-300 px-4" autoComplete="off" inputMode={payIdTypeDetails[payIdType].inputMode} placeholder={payIdTypeDetails[payIdType].placeholder} value={payId} onChange={(event) => setPayId(event.target.value)} /><p className="mt-2 text-xs leading-5 text-slate-500">Add it before finalizing if you want it saved here for banking-app copy and paste. CORRIDOR does not verify the recipient.</p></> : <p className="mt-5 text-sm leading-6 text-slate-600">{settlementMethod === "CASH" ? "Cash is selected. You can finalize without entering payment details." : "You can finalize now and settle the fare separately."}</p>}<button className="mt-5 min-h-14 w-full rounded-xl bg-blue-700 px-5 font-semibold text-white disabled:opacity-50" disabled={busy || !connectionHealthy} onClick={finalize}>{busy ? "Finalizing…" : "FINALIZE RIDE"}</button>{!connectionHealthy ? <p className="mt-3 text-sm text-red-800">Connection interrupted. Finalizing will be available when CORRIDOR reconnects.</p> : null}</section> : null}
 
       {ride?.status === "INTERRUPTED" ? <section className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-red-700">Ride interrupted</p><p className="mt-3 text-sm leading-6 text-red-900">This ride ended because the system could not confirm that it was still continuing. Last known measurements are shown for context only; no final fare or payment was verified.</p></section> : null}

@@ -92,6 +92,8 @@ While `ACTIVE`, periodically send samples to the server. Apply basic filtering: 
 
 For the first physical trial, use a roughly 10-second location-sampling interval and optimize for short rides of approximately five minutes. Treat these as starting parameters to measure, not permanent product rules.
 
+The browser MVP cannot guarantee location collection while the rider locks the device or backgrounds CORRIDOR. During an active ride, offer a rider-controlled screen wake lock when supported, visibly warn when the page has been backgrounded, and instruct the rider to keep the active ride page visible and unlocked. A wake lock prevents ordinary automatic screen locking only; it cannot override a manual lock or keep browser GPS reliable after the user switches apps.
+
 The map needs no destination search, routing, ETA, turn-by-turn navigation, or route optimization. Leaflet/OpenStreetMap or an equivalent lightweight solution is sufficient for the first slice, subject to normal tile and attribution requirements.
 
 ## Fare and payment semantics
