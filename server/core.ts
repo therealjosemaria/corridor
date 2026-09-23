@@ -29,6 +29,7 @@ export type RideView = {
   driverPayId: string | null;
   recoveryRequired: boolean;
   interruptionReason: string | null;
+  feedbackSubmitted: boolean;
   points: Array<{ latitude: number; longitude: number; accuracyMeters: number | null; speedMps: number | null; recordedAt: string }>;
   riderCanRegenerateQr: boolean;
   qrUrl: string | null;
@@ -197,6 +198,7 @@ function viewForRow(db: Db, row: RideRow, rider: boolean, now = new Date()): Rid
     `SELECT latitude, longitude, accuracy_meters, speed_mps, recorded_at
      FROM ride_points WHERE ride_id = ? ORDER BY recorded_at ASC, id ASC`
   ).all(row.id) as Array<{ latitude: number; longitude: number; accuracy_meters: number | null; speed_mps: number | null; recorded_at: string }>;
+  const feedback = db.prepare("SELECT 1 FROM incident_feedback WHERE ride_id = ? LIMIT 1").get(row.id);
   return {
     publicId: row.public_id,
     status: row.status,
@@ -210,6 +212,7 @@ function viewForRow(db: Db, row: RideRow, rider: boolean, now = new Date()): Rid
     driverPayId: rider ? row.driver_pay_id : null,
     recoveryRequired: row.status === "ACTIVE" && row.recovery_prompted_at != null && row.resumed_at == null,
     interruptionReason: row.interruption_reason,
+    feedbackSubmitted: !rider && Boolean(feedback),
     points: rider || row.driver_session_id ? points.map((point) => ({ latitude: point.latitude, longitude: point.longitude, accuracyMeters: point.accuracy_meters, speedMps: point.speed_mps, recordedAt: point.recorded_at })) : [],
     riderCanRegenerateQr: rider && row.status === "READY",
     qrUrl,

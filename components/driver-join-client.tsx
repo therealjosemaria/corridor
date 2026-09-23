@@ -4,13 +4,16 @@ import { useCallback, useEffect, useState } from "react";
 import CorridorShell from "@/components/corridor-shell";
 import { ApiError, corridorApi } from "@/lib/api-client";
 
-type Ride = { status: "READY" | "ACTIVE" | "COMPLETED" | "INTERRUPTED" | "EXPIRED"; pairingStatus: "UNPAIRED" | "PENDING" | "PAIRED" | "EXPIRED" | "INVALIDATED"; durationSeconds: number; distanceMeters: number; fareCents: number | null };
+type Ride = { status: "READY" | "ACTIVE" | "COMPLETED" | "INTERRUPTED" | "EXPIRED"; pairingStatus: "UNPAIRED" | "PENDING" | "PAIRED" | "EXPIRED" | "INVALIDATED"; durationSeconds: number; distanceMeters: number; fareCents: number | null; feedbackSubmitted: boolean };
 
 export default function DriverJoinClient({ publicId, token }: { publicId: string; token: string }) {
   const [ride, setRide] = useState<Ride | null>(null);
   const [code, setCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const [feedbackBusy, setFeedbackBusy] = useState(false);
+  const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
   useEffect(() => {
     const joined = sessionStorage.getItem(`corridor:joined:${publicId}`);
@@ -61,6 +64,21 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
     }
   }
 
+  async function submitFeedback() {
+    setFeedbackBusy(true);
+    setFeedbackMessage(null);
+    try {
+      await corridorApi(`/api/rides/${encodeURIComponent(publicId)}/feedback`, { method: "POST", body: JSON.stringify({ message: feedback }) });
+      setFeedback("");
+      setFeedbackMessage("Thank you. Your message has been recorded.");
+      await refresh();
+    } catch (reason) {
+      setFeedbackMessage(reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE" ? "CORRIDOR is unavailable. Please try again when the connection returns." : "We could not record that message.");
+    } finally {
+      setFeedbackBusy(false);
+    }
+  }
+
   return (
     <CorridorShell>
       <p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Driver</p>
@@ -70,6 +88,7 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
       {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <button className="mt-8 min-h-14 w-full rounded-xl bg-slate-950 px-5 text-base font-semibold text-white disabled:opacity-50" disabled={busy} onClick={begin}>{busy ? "Starting…" : "BEGIN RIDE"}</button> : null}
       {ride?.pairingStatus === "PENDING" ? <p className="mt-6 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">Waiting for the rider to confirm the code.</p> : null}
       {ride?.status === "ACTIVE" ? <section className="mt-6 rounded-2xl bg-slate-950 p-5 text-white"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-300">Ride in progress</p><div className="mt-5 grid grid-cols-3 gap-3 text-center"><div><p className="text-2xl font-semibold tabular-nums">{formatDuration(ride.durationSeconds)}</p><p className="mt-1 text-xs text-slate-400">time</p></div><div><p className="text-2xl font-semibold tabular-nums">{(ride.distanceMeters / 1000).toFixed(2)}</p><p className="mt-1 text-xs text-slate-400">km</p></div><div><p className="text-2xl font-semibold tabular-nums">{formatFare(ride.fareCents)}</p><p className="mt-1 text-xs text-slate-400">fare</p></div></div><p className="mt-5 text-center text-xs leading-5 text-slate-400">This is the current calculated fare. CORRIDOR does not process payment.</p></section> : null}
+      {ride?.status === "INTERRUPTED" ? <section className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-red-700">Trip interrupted</p><p className="mt-3 text-sm leading-6 text-red-900">This failure has been recorded. CORRIDOR will look into it immediately. Sorry for the inconvenience.</p>{ride.feedbackSubmitted ? <p className="mt-4 text-sm font-medium text-red-800">Your message has already been recorded. Thank you.</p> : <><p className="mt-4 text-sm leading-6 text-red-900">Would you like to tell us what happened? Your message may help us find the solution faster.</p><textarea className="mt-4 min-h-28 w-full rounded-xl border border-red-200 bg-white p-3 text-sm" maxLength={2000} placeholder="Optional message" value={feedback} onChange={(event) => setFeedback(event.target.value)} /><button className="mt-3 min-h-12 w-full rounded-xl bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-50" disabled={feedbackBusy || !feedback.trim()} onClick={submitFeedback}>{feedbackBusy ? "Recording…" : "SUBMIT MESSAGE"}</button>{feedbackMessage ? <p className="mt-3 text-sm text-red-800">{feedbackMessage}</p> : null}</>}</section> : null}
       {error ? <p className="mt-6 rounded-lg bg-red-50 p-3 text-sm leading-6 text-red-800">{error}</p> : null}
     </CorridorShell>
   );

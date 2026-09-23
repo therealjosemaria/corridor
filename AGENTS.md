@@ -120,6 +120,8 @@ The temporary MVP admin account is configured by `CORRIDOR_ADMIN_USERNAME` and `
 
 The private dashboard may show running trips, recent ride reports, calculated fares, distance, duration, pairing state, GPS-point counts, and interruption information. It must not publish the dashboard data through unauthenticated endpoints.
 
+Optional driver failure feedback is stored in a private `incident_feedback` table and shown in the admin dashboard. It is plain text only, parameterized, length-limited, and has no email field. Do not expose it publicly or store unnecessary device, IP, PayID, or identity data. The driver remains anonymous to the product while the feedback is associated with the interrupted ride for operational investigation.
+
 ## Failure behavior
 
 - A temporary client disconnect does not end an active ride.
@@ -128,6 +130,12 @@ The private dashboard may show running trips, recent ride reports, calculated fa
 - A failed analytics/public-feed update is retried or ignored.
 - An abandoned active ride may expire only after a server-side timeout.
 - The server remains authoritative after refresh or browser closure.
+
+During a client-visible outage, both rider and driver screens must show a clear `Trying to reconnect` state and continue short authenticated status/health requests until the API responds again. `navigator.onLine` is only a hint; a successful server ride-state response is the meaningful recovery signal.
+
+When the server returns after a restart or interruption, the rider receives the recovery decision. The rider can confirm `RIDE IS STILL ACTIVE`, which resumes the ride after server acknowledgment, or confirm `I FINISHED THE RIDE`, which ends the ride from the rider side using an explicitly labelled post-outage completion path. If the rider cannot confirm a trustworthy continuation, the ride becomes terminal `INTERRUPTED`. The driver screen follows the server state and shows either the resumed ride, the rider-ended completion, or a recorded failure.
+
+For a terminal interruption, the driver sees: `This failure has been recorded. CORRIDOR will look into it immediately. Sorry for the inconvenience.` The driver may optionally submit a message explaining what happened. The plain-text message is stored in the private `incident_feedback` table for admin review and is not sent by email in the MVP.
 - A server interruption must not be represented as a normal completed ride or an ordinary fare payment.
 - The cloud-hosted frontend must distinguish page availability from CORRIDOR API availability.
 - If the API is unavailable, show a clear temporary service-outage message and disable ride creation, QR generation, pairing, BEGIN RIDE, location submission, and finalization actions that require the server.

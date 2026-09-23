@@ -98,6 +98,15 @@ CREATE TABLE IF NOT EXISTS ride_points (
   UNIQUE (ride_id, client_sample_id)
 );
 
+CREATE TABLE IF NOT EXISTS incident_feedback (
+  id TEXT PRIMARY KEY,
+  ride_id TEXT NOT NULL UNIQUE REFERENCES rides(id),
+  message TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'NEW' CHECK (status IN ('NEW', 'REVIEWED')),
+  reviewed_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS runtime_state (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   last_heartbeat_at TEXT,
@@ -114,6 +123,7 @@ CREATE INDEX IF NOT EXISTS idx_rides_driver ON rides(driver_session_id);
 CREATE INDEX IF NOT EXISTS idx_pairing_ride_status ON pairing_attempts(ride_id, status);
 CREATE INDEX IF NOT EXISTS idx_pairing_code_expiry ON pairing_attempts(code_expires_at);
 CREATE INDEX IF NOT EXISTS idx_points_ride_time ON ride_points(ride_id, recorded_at);
+CREATE INDEX IF NOT EXISTS idx_incident_feedback_status ON incident_feedback(status, created_at);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_pairing_one_open_per_ride
   ON pairing_attempts(ride_id)
   WHERE status IN ('ISSUED', 'PENDING_CODE');

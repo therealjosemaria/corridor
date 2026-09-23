@@ -59,6 +59,11 @@ export function adminDashboard(db: Db, now = new Date()) {
   const todayStart = new Date(now);
   todayStart.setUTCHours(0, 0, 0, 0);
   const today = reports.filter((ride) => new Date(ride.createdAt).getTime() >= todayStart.getTime());
+  const feedback = db.prepare(
+    `SELECT f.id, r.public_id AS publicId, f.message, f.created_at AS createdAt, f.status
+     FROM incident_feedback f JOIN rides r ON r.id = f.ride_id
+     ORDER BY f.created_at DESC`
+  ).all() as Array<{ id: string; publicId: string; message: string; createdAt: string; status: "NEW" | "REVIEWED" }>;
   return {
     summary: {
       activeNow: active.length,
@@ -69,5 +74,6 @@ export function adminDashboard(db: Db, now = new Date()) {
     },
     activeRides: active,
     reports,
+    feedback,
   };
 }

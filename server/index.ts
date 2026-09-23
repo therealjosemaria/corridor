@@ -19,6 +19,7 @@ import {
   riderHistory,
 } from "./core";
 import { recordLocation } from "./location";
+import { submitIncidentFeedback } from "./feedback";
 import { publicActivity } from "./public-activity";
 import { expireReadyRides, expireRecoveryPrompts, heartbeat, interruptRide, markStartup, promptActiveRides, resumeRide } from "./recovery";
 
@@ -234,6 +235,13 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
 
     if (req.method === "POST" && parts[3] === "interrupt" && parts.length === 4) {
       send(res, 200, interruptRide(db, publicId, session ?? { id: "", role: "DRIVER" }));
+      return;
+    }
+
+    if (req.method === "POST" && parts[3] === "feedback" && parts.length === 4) {
+      const body = await readJson(req);
+      if (typeof body.message !== "string") throw new Error("FEEDBACK_INVALID");
+      send(res, 200, submitIncidentFeedback(db, publicId, session ?? { id: "", role: "RIDER" }, body.message));
       return;
     }
 

@@ -22,6 +22,8 @@ This file is the working handoff for the current development cycle. It contains 
 - Availability UX: the cloud page may remain live while the Pi API is down; show temporary outage/reconnecting states and disable server-dependent actions instead of generating local QR/codes or stale confirmations.
 - Driver recovery UX: after pairing, the driver sees live calculated time, distance, and fare. The HttpOnly driver session cookie allows the driver page to recover the assigned READY/ACTIVE ride after refresh or revisit; the home screen exposes a continue link when that session has an open ride.
 - Admin reporting: operational reports are now private behind `/admin`; guest users remain unauthenticated. The temporary admin credential is seeded from environment variables (default `admin` / `cayetano` for this controlled MVP), stored as a salted scrypt hash, and represented by a separate HttpOnly admin session cookie.
+- Outage UX decision: rider and driver clients show `Trying to reconnect` while short health/ride-state requests fail. Once the server responds, the rider explicitly confirms either that the ride is still active or that they finished; the driver then sees the authoritative resumed, rider-ended, or interrupted result. A terminal interruption offers optional driver feedback for the private admin inbox.
+- Feedback implementation decision: optional driver interruption messages are stored as plain text in SQLite, associated only with the interrupted ride, and displayed in the private admin dashboard. They are length-limited and parameterized; no email address, PayID, IP, or device identifier is collected.
 
 ## Frontend reference inspected
 
