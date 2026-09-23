@@ -9,6 +9,7 @@ This file is the working handoff for the current development cycle. It contains 
 - Product stage: implementation handoff / pre-trial vertical slice.
 - Current objective: build and verify the smallest working `QR → Begin → GPS/timer/map/fare → PayID → Finalize → history/public activity` flow.
 - Deployment direction: cloud-hosted frontend/page shell plus Raspberry Pi as the always-on authoritative API/database host; local LAN trial is configured on API port 5050.
+- Tunnel diagnosis: the Vercel build currently contains `https://entertainment-marks-tolerance-morning.trycloudflare.com`, which came from a separate foreground Quick Tunnel session for Pi port 5050. That process is no longer running, so the URL is unreachable. The existing `/etc/systemd/system/cloudflared-tunnel.service` and `/home/jmos0905/services/cloudflared/cloudflared.sh` target the unrelated localhost port 5000 service; they are not the CORRIDOR tunnel. Quick Tunnels have no fixed application TTL, but their random hostname is valid only while that `cloudflared` process remains connected. Use a dedicated persistent/named tunnel before relying on the Vercel deployment.
 - Initial trial assumption: rides average roughly five minutes and location samples are sent every ten seconds.
 - Final architecture: [`FINAL_ARCHITECTURE.md`](FINAL_ARCHITECTURE.md).
 - Frontend: Next.js 16.1.0, React 19.2.3, TypeScript, and Tailwind 4.x following the `sydremoapp` structure.
