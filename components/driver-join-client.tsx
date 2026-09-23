@@ -80,7 +80,7 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
   }
 
   return (
-    <CorridorShell>
+    <CorridorShell showBackToHome>
       <p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Driver</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight">CORRIDOR ride request</h1>
       <p className="mt-3 text-sm leading-6 text-slate-600">Tell this code to the rider. They will enter it to confirm that you are the driver they approached.</p>
