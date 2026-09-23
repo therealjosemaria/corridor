@@ -122,6 +122,8 @@ Operational ride reports are private. The normal guest experience must not expos
 
 The temporary MVP admin account is configured by `CORRIDOR_ADMIN_USERNAME` and `CORRIDOR_ADMIN_PASSWORD`, defaulting to `admin` / `cayetano` only for this controlled experiment. The password must be stored as a salted scrypt hash in SQLite, never plaintext. Admin authentication uses a separate short-lived HttpOnly session cookie and protects the dashboard API. No password-reset or account-management flow is required yet.
 
+The admin login screen includes blank username and password fields. Do not prefill or hard-code the username in the UI; the submitted username and password are sent to the configured admin login endpoint.
+
 The private dashboard may show running trips, recent ride reports, calculated fares, distance, duration, pairing state, GPS-point counts, and interruption information. It must not publish the dashboard data through unauthenticated endpoints.
 
 Optional driver failure feedback is stored in a private `incident_feedback` table and shown in the admin dashboard. It is plain text only, parameterized, limited to 300 characters, and has no email field. Do not expose it publicly or store unnecessary device, IP, PayID, or identity data. The driver remains anonymous to the product while the feedback is associated with the interrupted ride for operational investigation. Ride metrics, GPS points, and state details remain in their existing records and are not copied into the message.

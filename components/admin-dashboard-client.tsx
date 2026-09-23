@@ -28,6 +28,7 @@ export default function AdminDashboardClient() {
   // The API is required to authenticate, but it should not block the page shell.
   const [authenticated, setAuthenticated] = useState(false);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,7 +59,7 @@ export default function AdminDashboardClient() {
     setBusy(true);
     setError(null);
     try {
-      await corridorApi("/api/admin/login", { method: "POST", body: JSON.stringify({ username: "admin", password }) });
+      await corridorApi("/api/admin/login", { method: "POST", body: JSON.stringify({ username, password }) });
       setPassword("");
       await load();
     } catch (reason) {
@@ -75,7 +76,7 @@ export default function AdminDashboardClient() {
   }
 
   if (authenticated === false) {
-    return <CorridorShell><p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Admin login</p><h1 className="mt-3 text-3xl font-semibold tracking-tight">Administrator access</h1><p className="mt-3 text-sm leading-6 text-slate-600">This dashboard is restricted to CORRIDOR administration.</p><form className="mt-8 space-y-4" onSubmit={(event) => { event.preventDefault(); void login(); }}><label className="block text-sm font-medium text-slate-700" htmlFor="admin-password">Password<input id="admin-password" name="password" className="mt-2 h-14 w-full rounded-xl border border-slate-300 px-4" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label><button className="min-h-14 w-full rounded-xl bg-slate-950 px-5 font-semibold text-white disabled:opacity-50" disabled={busy || !password}>{busy ? "Signing in…" : "ADMIN LOGIN"}</button></form>{error ? <p className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}</CorridorShell>;
+    return <CorridorShell><p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Admin login</p><h1 className="mt-3 text-3xl font-semibold tracking-tight">Administrator access</h1><p className="mt-3 text-sm leading-6 text-slate-600">This dashboard is restricted to CORRIDOR administration.</p><form className="mt-8 space-y-4" onSubmit={(event) => { event.preventDefault(); void login(); }}><label className="block text-sm font-medium text-slate-700" htmlFor="admin-username">Username<input id="admin-username" name="username" className="mt-2 h-14 w-full rounded-xl border border-slate-300 px-4" type="text" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} /></label><label className="block text-sm font-medium text-slate-700" htmlFor="admin-password">Password<input id="admin-password" name="password" className="mt-2 h-14 w-full rounded-xl border border-slate-300 px-4" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label><button className="min-h-14 w-full rounded-xl bg-slate-950 px-5 font-semibold text-white disabled:opacity-50" disabled={busy || !username || !password}>{busy ? "Signing in…" : "ADMIN LOGIN"}</button></form>{error ? <p className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}</CorridorShell>;
   }
 
   if (!dashboard) return <CorridorShell><p className="text-sm text-slate-600">Loading admin dashboard…</p>{error ? <p className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}</CorridorShell>;
