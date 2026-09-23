@@ -43,7 +43,6 @@ export default function HomeClient() {
   return (
     <>
       <h1 className="text-4xl font-semibold leading-tight tracking-tight">Hop in, share the ride.</h1>
-      <p className="mt-5 text-base leading-7 text-slate-600">Show the QR to a willing driver, then confirm the short code they give you.</p>
       <button className="mt-8 min-h-14 w-full rounded-xl bg-slate-950 px-5 text-base font-semibold text-white transition hover:bg-slate-800 disabled:cursor-wait disabled:opacity-60" disabled={busy} onClick={begin}>
         {busy ? "Preparing…" : existingRide ? "CONTINUE RIDE" : "BEGIN RIDE"}
       </button>
