@@ -30,7 +30,7 @@ export default function RideMap({ points }: { points: Point[] }) {
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200">
       <MapContainer center={center} zoom={15} scrollWheelZoom={false} zoomControl={false} className="h-52 w-full">
-        <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>' url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png" />
+        <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
         {route.length > 1 ? <Polyline positions={route} pathOptions={{ color: "#0f172a", weight: 5 }} /> : null}
         {last ? <CircleMarker center={[last.latitude, last.longitude]} radius={7} pathOptions={{ color: "#1d4ed8", fillColor: "#1d4ed8", fillOpacity: 1 }} /> : null}
         <FitRoute points={points} />

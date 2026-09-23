@@ -194,7 +194,7 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
 
     if (req.method === "GET" && url.pathname === "/api/rides/history") {
       const session = guestSession(req);
-      send(res, 200, { rides: riderHistory(db, session ?? { id: "", role: "DRIVER" }) });
+      send(res, 200, { rides: session?.role === "RIDER" ? riderHistory(db, session) : [] });
       return;
     }
 

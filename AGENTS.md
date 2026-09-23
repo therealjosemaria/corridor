@@ -78,7 +78,7 @@ Because the cloud frontend and Pi API are different sites, guest ride clients us
 
 Do not add accounts, profiles, ratings, verification, or persistent driver identity until real trial evidence justifies them.
 
-Rider and driver guest histories show the local completion date and time alongside each completed record. These timestamps describe the server-recorded completion; they do not require an account and remain private to the browser guest session that owns the ride.
+Rider and driver guest histories show the local completion date and time alongside each completed record. The global Activity view loads the applicable private rider and driver records for the browser guest session, clearly labels the role, and never treats a driver trip as public data. These timestamps describe the server-recorded completion; they do not require an account and remain private to the browser guest session that owns the ride.
 
 ## GPS, metering, and map
 
