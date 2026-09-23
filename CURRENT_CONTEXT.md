@@ -36,6 +36,7 @@ This file is the working handoff for the current development cycle. It contains 
 - Driver history decision: after rider finalization, the driver is sent to private completed trips associated with the same guest session. The opaque session credential—not trip content—lives in browser storage/cookie; authoritative trip records remain in SQLite. Cookie access is 30 days and browser storage may persist until cleared, but history cannot be recovered after device-site data is removed without an account.
 - Guest-history display decision: rider Activity and driver Completed trips show the server-recorded completion date and time in the device's local format, with the creation time only as a fallback for legacy incomplete records.
 - Activity routing decision: the global Activity page loads both applicable rider and driver guest histories and labels each record by role. A device that scanned as the driver therefore sees its completed driver trips from the standard menu as well as the post-completion redirect.
+- Detail parity decision: a driver may open a completed trip to see the same read-only meter, completion time, and journey-evidence map as the rider, while PayID and banking handoff fields stay rider-only. Admin Trip inspector is a dedicated dashboard tab, distinct from the filterable Trips list.
 
 ## Frontend reference inspected
 
