@@ -1,6 +1,8 @@
 import http from "node:http";
 import { URL } from "node:url";
 import db from "./db";
+import { adminDashboard } from "./admin-dashboard";
+import { adminSessionCookie, clearAdminSessionCookie, findAdminSession, initializeAdminUser, loginAdmin, logoutAdmin, readAdminSessionCookie } from "./admin-auth";
 import {
   beginRide,
   createRide,
@@ -24,6 +26,7 @@ const port = Number(process.env.PORT ?? 5000);
 const frontendOrigin = process.env.CORRIDOR_FRONTEND_ORIGIN ?? "http://localhost:3000";
 
 initializeCoreSchema(db);
+initializeAdminUser(db);
 markStartup(db);
 promptActiveRides(db);
 expireReadyRides(db);
@@ -58,6 +61,7 @@ function send(res: http.ServerResponse, status: number, body: unknown, cookie?: 
 }
 
 function errorStatus(message: string) {
+  if (message === "ADMIN_LOGIN_INVALID") return 401;
   if (message.endsWith("NOT_FOUND")) return 404;
   if (message.includes("ACCESS_DENIED") || message.includes("SESSION_REQUIRED")) return 403;
   if (message.includes("INVALID") || message.includes("EXPIRED")) return 409;
@@ -106,7 +110,42 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
       return;
     }
 
+    if (req.method === "POST" && url.pathname === "/api/admin/login") {
+      const body = await readJson(req);
+      if (typeof body.username !== "string" || typeof body.password !== "string") throw new Error("ADMIN_LOGIN_INVALID");
+      const result = loginAdmin(db, body.username, body.password);
+      send(res, 200, { authenticated: true, username: result.username }, adminSessionCookie(result.sessionToken));
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/admin/logout") {
+      logoutAdmin(db, readAdminSessionCookie(req.headers.cookie));
+      send(res, 200, { authenticated: false }, clearAdminSessionCookie());
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/admin/session") {
+      const admin = findAdminSession(db, readAdminSessionCookie(req.headers.cookie));
+      send(res, admin ? 200 : 401, admin ? { authenticated: true, username: admin.username } : { authenticated: false });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/admin/dashboard") {
+      const admin = findAdminSession(db, readAdminSessionCookie(req.headers.cookie));
+      if (!admin) {
+        send(res, 401, { error: "ADMIN_LOGIN_REQUIRED" });
+        return;
+      }
+      send(res, 200, adminDashboard(db));
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/api/public/rides") {
+      const admin = findAdminSession(db, readAdminSessionCookie(req.headers.cookie));
+      if (!admin) {
+        send(res, 401, { error: "ADMIN_LOGIN_REQUIRED" });
+        return;
+      }
       send(res, 200, { rides: publicActivity(db) });
       return;
     }

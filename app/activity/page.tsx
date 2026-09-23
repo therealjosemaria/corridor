@@ -1,5 +1,5 @@
-import ActivityClient from "@/components/activity-client";
+import { redirect } from "next/navigation";
 
 export default function ActivityPage() {
-  return <ActivityClient />;
+  redirect("/admin");
 }

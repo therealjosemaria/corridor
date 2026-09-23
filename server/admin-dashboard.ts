@@ -1,0 +1,73 @@
+import type { Db } from "./core";
+import { calculateFare, farePolicy } from "./fare";
+
+type AdminRideRow = {
+  id: string;
+  public_id: string;
+  status: "READY" | "ACTIVE" | "COMPLETED" | "INTERRUPTED" | "EXPIRED";
+  pairing_status: string;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+  last_activity_at: string;
+  last_location_at: string | null;
+  distance_meters: number;
+  duration_seconds: number | null;
+  fare_cents: number | null;
+  fare_policy_id: string;
+  interruption_reason: string | null;
+  point_count: number;
+};
+
+function durationSeconds(ride: AdminRideRow, now: Date) {
+  if (!ride.started_at) return 0;
+  if (ride.duration_seconds != null) return ride.duration_seconds;
+  return Math.max(0, Math.floor(((ride.completed_at ? new Date(ride.completed_at) : now).getTime() - new Date(ride.started_at).getTime()) / 1000));
+}
+
+function report(db: Db, ride: AdminRideRow, now: Date) {
+  const duration = durationSeconds(ride, now);
+  const fare = ride.fare_cents ?? (ride.status === "ACTIVE" ? calculateFare(farePolicy(db, ride.fare_policy_id), ride.distance_meters, duration) : null);
+  return {
+    publicId: ride.public_id,
+    status: ride.status,
+    pairingStatus: ride.pairing_status,
+    createdAt: ride.created_at,
+    startedAt: ride.started_at,
+    completedAt: ride.completed_at,
+    lastActivityAt: ride.last_activity_at,
+    lastLocationAt: ride.last_location_at,
+    durationSeconds: duration,
+    distanceMeters: ride.distance_meters,
+    fareCents: fare,
+    pointCount: ride.point_count,
+    interruptionReason: ride.interruption_reason,
+  };
+}
+
+export function adminDashboard(db: Db, now = new Date()) {
+  const rows = db.prepare(
+    `SELECT r.id, r.public_id, r.status, r.pairing_status, r.created_at, r.started_at,
+            r.completed_at, r.last_activity_at, r.last_location_at, r.distance_meters,
+            r.duration_seconds, r.fare_cents, r.fare_policy_id, r.interruption_reason,
+            (SELECT COUNT(*) FROM ride_points p WHERE p.ride_id = r.id) AS point_count
+     FROM rides r
+     ORDER BY r.last_activity_at DESC`
+  ).all() as AdminRideRow[];
+  const reports = rows.map((ride) => report(db, ride, now));
+  const active = reports.filter((ride) => ride.status === "ACTIVE");
+  const todayStart = new Date(now);
+  todayStart.setUTCHours(0, 0, 0, 0);
+  const today = reports.filter((ride) => new Date(ride.createdAt).getTime() >= todayStart.getTime());
+  return {
+    summary: {
+      activeNow: active.length,
+      readyNow: reports.filter((ride) => ride.status === "READY").length,
+      ridesToday: today.length,
+      distanceTodayMeters: today.reduce((total, ride) => total + ride.distanceMeters, 0),
+      faresCalculatedTodayCents: today.reduce((total, ride) => total + (ride.fareCents ?? 0), 0),
+    },
+    activeRides: active,
+    reports,
+  };
+}

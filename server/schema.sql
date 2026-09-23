@@ -10,6 +10,24 @@ CREATE TABLE IF NOT EXISTS guest_sessions (
   revoked_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS admin_users (
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  last_login_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  id TEXT PRIMARY KEY,
+  admin_user_id TEXT NOT NULL REFERENCES admin_users(id),
+  token_hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL,
+  last_seen_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  revoked_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS fare_policies (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -88,6 +106,8 @@ CREATE TABLE IF NOT EXISTS runtime_state (
 );
 
 CREATE INDEX IF NOT EXISTS idx_guest_sessions_role_seen ON guest_sessions(role, last_seen_at);
+CREATE INDEX IF NOT EXISTS idx_admin_sessions_token ON admin_sessions(token_hash);
+CREATE INDEX IF NOT EXISTS idx_admin_sessions_expiry ON admin_sessions(expires_at);
 CREATE INDEX IF NOT EXISTS idx_rides_rider_created ON rides(rider_session_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_rides_status_activity ON rides(status, last_activity_at);
 CREATE INDEX IF NOT EXISTS idx_rides_driver ON rides(driver_session_id);

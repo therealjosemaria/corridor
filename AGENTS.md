@@ -112,6 +112,14 @@ Keep internal and public models separate. Aggregate labels must distinguish `FAR
 
 The initial public activity feed is more important than a public map. Polling is acceptable for the first prototype; use SSE or WebSocket only when the observed product need warrants it.
 
+## Admin dashboard
+
+Operational ride reports are private. The normal guest experience must not expose public activity or ride reports. The site may show an **Admin login** link, but guests remain guest users and do not need to log in for rides.
+
+The temporary MVP admin account is configured by `CORRIDOR_ADMIN_USERNAME` and `CORRIDOR_ADMIN_PASSWORD`, defaulting to `admin` / `cayetano` only for this controlled experiment. The password must be stored as a salted scrypt hash in SQLite, never plaintext. Admin authentication uses a separate short-lived HttpOnly session cookie and protects the dashboard API. No password-reset or account-management flow is required yet.
+
+The private dashboard may show running trips, recent ride reports, calculated fares, distance, duration, pairing state, GPS-point counts, and interruption information. It must not publish the dashboard data through unauthenticated endpoints.
+
 ## Failure behavior
 
 - A temporary client disconnect does not end an active ride.
