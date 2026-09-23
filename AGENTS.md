@@ -106,7 +106,7 @@ with a configurable minimum fare. Do not hard-wire business policy into UI or do
 
 CORRIDOR calculates a **FARE**; it does not know whether an external bank transfer completed. Never label an unverified amount as `PAID`, `REVENUE`, or equivalent.
 
-At finalization, the rider may select `PayID`, `Cash`, `Other`, or leave the settlement method unrecorded. PayID is optional; when supplied, it is kept privately with the ride and the completed screen provides individually copyable PayID, fare, description, and ride-reference values for the banking app. The selected settlement method is only a recorded handoff preference: it never means payment was verified. Investigate banking deep links only as an enhancement; fallback copy actions must remain excellent. Never publish PayIDs or phone numbers.
+At finalization, the rider may select `PayID`, `Cash`, `Other`, or leave the settlement method unrecorded. For PayID, offer `Mobile`, `Email`, and `Other` (for example an ABN or organisation identifier) as an input aid; CORRIDOR does not verify the PayID recipient. PayID is optional; when supplied, it is kept privately with the ride and the completed screen provides individually copyable PayID, fare, description, and ride-reference values for the banking app. The selected settlement method is only a recorded handoff preference: it never means payment was verified. Investigate banking deep links only as an enhancement; fallback copy actions must remain excellent. Never publish PayIDs or phone numbers.
 
 ## Public activity and privacy
 
@@ -149,7 +149,7 @@ For a terminal interruption, the driver sees: `This failure has been recorded. C
 - A server interruption must not be represented as a normal completed ride or an ordinary fare payment.
 - The cloud-hosted frontend must distinguish page availability from CORRIDOR API availability.
 - If the API is unavailable, show a clear temporary service-outage message and disable ride creation, QR generation, pairing, BEGIN RIDE, location submission, and finalization actions that require the server.
-- An active rider page may remain visible with its last known state, but must show that it is reconnecting and must not present stale readings as live.
+- An active rider or driver page may remain visible with its last known state, but must freeze its elapsed-time display, label the reading as last known, show that it is reconnecting, and must not present stale readings as live.
 - A driver who scans a QR while the API is unavailable must see the same service-outage explanation rather than a misleading pairing screen.
 
 ## Recovery after server interruption

@@ -13,6 +13,7 @@ const RideMap = dynamic(() => import("@/components/ride-map"), {
 });
 
 type SettlementMethod = "PAYID" | "CASH" | "OTHER" | "NOT_RECORDED";
+type PayIdType = "MOBILE" | "EMAIL" | "OTHER";
 type Ride = {
   publicId: string;
   status: "READY" | "ACTIVE" | "COMPLETED" | "INTERRUPTED" | "EXPIRED";
@@ -37,6 +38,11 @@ const settlementLabels: Record<SettlementMethod, string> = {
   OTHER: "Other method",
   NOT_RECORDED: "No method recorded",
 };
+const payIdTypeDetails: Record<PayIdType, { label: string; placeholder: string; inputMode: "tel" | "email" | "text" }> = {
+  MOBILE: { label: "Mobile", placeholder: "04xx xxx xxx", inputMode: "tel" },
+  EMAIL: { label: "Email", placeholder: "name@example.com", inputMode: "email" },
+  OTHER: { label: "Other", placeholder: "ABN or organisation identifier", inputMode: "text" },
+};
 
 export default function RiderRideClient({ publicId }: { publicId: string }) {
   const [ride, setRide] = useState<Ride | null>(null);
@@ -46,15 +52,19 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [payId, setPayId] = useState("");
+  const [payIdType, setPayIdType] = useState<PayIdType>("MOBILE");
   const [settlementMethod, setSettlementMethod] = useState<SettlementMethod>("NOT_RECORDED");
-  const displayDuration = useLiveDuration(ride?.startedAt ?? null, ride?.durationSeconds ?? 0, ride?.status === "ACTIVE" && !ride.recoveryRequired);
+  const [connectionHealthy, setConnectionHealthy] = useState(true);
+  const displayDuration = useLiveDuration(ride?.startedAt ?? null, ride?.durationSeconds ?? 0, ride?.status === "ACTIVE" && !ride.recoveryRequired && connectionHealthy);
 
   const refresh = useCallback(async () => {
     try {
       const result = await corridorApi<{ ride: Ride }>(`/api/rides/${encodeURIComponent(publicId)}`);
       setRide(result.ride);
       setError(null);
+      setConnectionHealthy(true);
     } catch (reason) {
+      setConnectionHealthy(false);
       setError(reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE" ? SERVICE_UNAVAILABLE : "This ride is not available.");
     }
   }, [publicId]);
@@ -197,8 +207,8 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
       {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <p className="mt-6 rounded-xl bg-emerald-50 p-4 text-sm font-medium text-emerald-800">Driver paired. They can now begin the ride.</p> : null}
       {ride?.recoveryRequired ? <section className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-amber-800">Connection interrupted</p><p className="mt-3 text-sm leading-6 text-amber-900">The server restarted while this ride was active. Is the ride still happening?</p><div className="mt-4 grid grid-cols-2 gap-3"><button className="min-h-12 rounded-xl bg-slate-950 px-3 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} onClick={resume}>RESUME RIDE</button><button className="min-h-12 rounded-xl border border-amber-700 px-3 text-sm font-semibold text-amber-900 disabled:opacity-50" disabled={busy} onClick={interrupt}>END AS INTERRUPTED</button></div></section> : null}
 
-      {ride?.status === "ACTIVE" ? <section className="mt-6"><Meter durationSeconds={displayDuration} distanceMeters={ride.distanceMeters} fareCents={ride.fareCents} muted={ride.recoveryRequired} /><div className="mt-4"><RideMap points={ride.points} /></div></section> : null}
-      {ride?.status === "ACTIVE" && !ride.recoveryRequired ? <section className="mt-5 rounded-2xl border border-slate-200 p-5"><h2 className="text-lg font-semibold">When you get off</h2><p className="mt-2 text-sm leading-6 text-slate-600">Choose a payment method to keep with this ride. CORRIDOR records the fare, but never confirms an external payment.</p><div className="mt-4 grid grid-cols-3 gap-2">{(["PAYID", "CASH", "OTHER"] as const).map((method) => <button key={method} className={`min-h-12 rounded-xl border px-2 text-sm font-semibold ${settlementMethod === method ? "border-blue-700 bg-blue-50 text-blue-800" : "border-slate-200 text-slate-700"}`} onClick={() => setSettlementMethod(method)}>{settlementLabels[method]}</button>)}</div>{settlementMethod === "PAYID" ? <><label className="mt-5 block text-sm font-medium text-slate-800" htmlFor="driver-payid">Driver PayID <span className="font-normal text-slate-500">(optional)</span></label><input id="driver-payid" className="mt-2 h-14 w-full rounded-xl border border-slate-300 px-4" autoComplete="off" placeholder="Mobile, email, or other PayID" value={payId} onChange={(event) => setPayId(event.target.value)} /><p className="mt-2 text-xs leading-5 text-slate-500">Add it before finalizing if you want it saved here for banking-app copy and paste.</p></> : <p className="mt-5 text-sm leading-6 text-slate-600">{settlementMethod === "CASH" ? "Cash is selected. You can finalize without entering payment details." : "You can finalize now and settle the fare separately."}</p>}<button className="mt-5 min-h-14 w-full rounded-xl bg-blue-700 px-5 font-semibold text-white disabled:opacity-50" disabled={busy} onClick={finalize}>{busy ? "Finalizing…" : "FINALIZE RIDE"}</button></section> : null}
+      {ride?.status === "ACTIVE" ? <section className="mt-6"><Meter durationSeconds={displayDuration} distanceMeters={ride.distanceMeters} fareCents={ride.fareCents} muted={ride.recoveryRequired || !connectionHealthy} /><div className="mt-4"><RideMap points={ride.points} /></div></section> : null}
+      {ride?.status === "ACTIVE" && !ride.recoveryRequired ? <section className="mt-5 rounded-2xl border border-slate-200 p-5"><h2 className="text-lg font-semibold">When you get off</h2><p className="mt-2 text-sm leading-6 text-slate-600">Choose a payment method to keep with this ride. CORRIDOR records the fare, but never confirms an external payment.</p><div className="mt-4 grid grid-cols-3 gap-2">{(["PAYID", "CASH", "OTHER"] as const).map((method) => <button key={method} className={`min-h-12 rounded-xl border px-2 text-sm font-semibold ${settlementMethod === method ? "border-blue-700 bg-blue-50 text-blue-800" : "border-slate-200 text-slate-700"}`} onClick={() => setSettlementMethod(method)}>{settlementLabels[method]}</button>)}</div>{settlementMethod === "PAYID" ? <><label className="mt-5 block text-sm font-medium text-slate-800">PayID type <span className="font-normal text-slate-500">(optional)</span></label><div className="mt-2 grid grid-cols-3 gap-2">{(["MOBILE", "EMAIL", "OTHER"] as const).map((type) => <button key={type} className={`min-h-11 rounded-xl border px-2 text-sm font-semibold ${payIdType === type ? "border-blue-700 bg-blue-50 text-blue-800" : "border-slate-200 text-slate-700"}`} onClick={() => setPayIdType(type)}>{payIdTypeDetails[type].label}</button>)}</div><label className="mt-5 block text-sm font-medium text-slate-800" htmlFor="driver-payid">Driver {payIdTypeDetails[payIdType].label} PayID <span className="font-normal text-slate-500">(optional)</span></label><input id="driver-payid" className="mt-2 h-14 w-full rounded-xl border border-slate-300 px-4" autoComplete="off" inputMode={payIdTypeDetails[payIdType].inputMode} placeholder={payIdTypeDetails[payIdType].placeholder} value={payId} onChange={(event) => setPayId(event.target.value)} /><p className="mt-2 text-xs leading-5 text-slate-500">Add it before finalizing if you want it saved here for banking-app copy and paste. CORRIDOR does not verify the recipient.</p></> : <p className="mt-5 text-sm leading-6 text-slate-600">{settlementMethod === "CASH" ? "Cash is selected. You can finalize without entering payment details." : "You can finalize now and settle the fare separately."}</p>}<button className="mt-5 min-h-14 w-full rounded-xl bg-blue-700 px-5 font-semibold text-white disabled:opacity-50" disabled={busy || !connectionHealthy} onClick={finalize}>{busy ? "Finalizing…" : "FINALIZE RIDE"}</button>{!connectionHealthy ? <p className="mt-3 text-sm text-red-800">Connection interrupted. Finalizing will be available when CORRIDOR reconnects.</p> : null}</section> : null}
 
       {ride?.status === "INTERRUPTED" ? <section className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-red-700">Ride interrupted</p><p className="mt-3 text-sm leading-6 text-red-900">This ride ended because the system could not confirm that it was still continuing. Last known measurements are shown for context only; no final fare or payment was verified.</p></section> : null}
       {ride?.status === "COMPLETED" ? <section className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-700">Ride complete</p><div className="mt-4"><Meter durationSeconds={ride.durationSeconds} distanceMeters={ride.distanceMeters} fareCents={ride.fareCents} completed /></div><div className="mt-4"><RideMap points={ride.points} /></div>{ride.settlementMethod === "PAYID" && ride.driverPayId ? <section className="mt-5 rounded-xl bg-white p-4"><h2 className="font-semibold text-slate-950">Banking app details</h2><p className="mt-2 text-sm leading-6 text-slate-600">Copy each value into your banking app, then confirm the recipient yourself.</p><CopyRow label="Driver PayID" value={ride.driverPayId} onCopy={() => copyText(ride.driverPayId!, "PayID")} /><CopyRow label="Amount" value={formatFare(ride.fareCents)} onCopy={() => copyText(formatFare(ride.fareCents), "Amount")} /><CopyRow label="Description" value="CORRIDOR ride" onCopy={() => copyText("CORRIDOR ride", "Description")} /><CopyRow label="Reference" value={completedReference} onCopy={() => copyText(completedReference, "Reference")} /></section> : <p className="mt-5 text-sm leading-6 text-emerald-900">{ride.settlementMethod === "CASH" ? "Cash was selected. CORRIDOR records the fare, not whether cash changed hands." : `${settlementLabels[ride.settlementMethod]} was selected. CORRIDOR records the fare, not payment confirmation.`}</p>}<p className="mt-4 text-xs leading-5 text-emerald-800">CORRIDOR does not verify external bank payment.</p></section> : null}
