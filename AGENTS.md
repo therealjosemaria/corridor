@@ -130,7 +130,7 @@ The temporary MVP admin account is configured by `CORRIDOR_ADMIN_USERNAME` and `
 
 The admin login screen includes blank username and password fields. Do not prefill or hard-code the username in the UI; the submitted username and password are sent to the configured admin login endpoint.
 
-The private dashboard may show running trips, recent ride reports, calculated fares, distance, duration, pairing state, GPS-point counts, and interruption information. It must not publish the dashboard data through unauthenticated endpoints.
+The private dashboard may show running trips, recent ride reports, calculated fares, distance, duration, pairing state, GPS-point counts, and interruption information. Its internal navigation may separate overview, trips, and feedback. An authenticated admin may inspect a selected ride's accepted GPS-point timeline, including point time, accuracy, per-segment and cumulative distance, and a conservative movement/no-material-movement label. Exact points remain private operational data and must not be published through unauthenticated endpoints.
 
 The dashboard's daily ride metric means rides completed today, based on `completed_at`; it must not count rides merely created today. Private ride reports include every ride status (`READY`, `ACTIVE`, `COMPLETED`, `INTERRUPTED`, and `EXPIRED`) and support status filtering plus ascending or descending date ordering, newest first by default.
 

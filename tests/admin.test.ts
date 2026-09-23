@@ -3,10 +3,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { adminDashboard } from "../server/admin-dashboard";
+import { adminDashboard, adminRideTelemetry } from "../server/admin-dashboard";
 import { findAdminSession, initializeAdminUser, loginAdmin } from "../server/admin-auth";
 import { openDatabase } from "../server/db";
-import { initializeCoreSchema } from "../server/core";
+import { beginRide, createRide, findSession, initializeCoreSchema, joinRide, pairRide } from "../server/core";
+import { recordLocation } from "../server/location";
 
 function harness() {
   const directory = mkdtempSync(path.join(os.tmpdir(), "corridor-admin-"));
@@ -39,6 +40,31 @@ test("admin dashboard reports active rides privately with current calculated far
     assert.equal(dashboard.summary.activeNow, 0);
     assert.deepEqual(dashboard.activeRides, []);
     assert.deepEqual(dashboard.reports, []);
+  } finally {
+    h.close();
+  }
+});
+
+test("admin telemetry returns ordered accepted GPS points with movement deltas", () => {
+  const h = harness();
+  try {
+    const created = createRide(h.db, null, "https://corridor.example");
+    const rider = findSession(h.db, created.sessionToken);
+    assert.ok(rider);
+    const joined = joinRide(h.db, created.ride.publicId, new URL(created.ride.qrUrl ?? "").searchParams.get("token") ?? "", "https://corridor.example");
+    pairRide(h.db, created.ride.publicId, rider, joined.pairingCode);
+    const driver = findSession(h.db, joined.sessionToken);
+    assert.ok(driver);
+    beginRide(h.db, created.ride.publicId, driver);
+    recordLocation(h.db, created.ride.publicId, rider, { clientSampleId: "a", latitude: -33.8688, longitude: 151.2093, accuracyMeters: 5, recordedAt: "2026-09-23T00:00:00.000Z" });
+    recordLocation(h.db, created.ride.publicId, rider, { clientSampleId: "b", latitude: -33.8688, longitude: 151.2103, accuracyMeters: 5, recordedAt: "2026-09-23T00:00:10.000Z" });
+
+    const telemetry = adminRideTelemetry(h.db, created.ride.publicId, new Date("2026-09-23T00:00:20.000Z"));
+    assert.equal(telemetry.ride.publicId, created.ride.publicId);
+    assert.equal(telemetry.points.length, 2);
+    assert.equal(telemetry.points[0].distanceDeltaMeters, 0);
+    assert.ok(telemetry.points[1].distanceDeltaMeters > 90);
+    assert.ok(telemetry.points[1].cumulativeDistanceMeters > 90);
   } finally {
     h.close();
   }

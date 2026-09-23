@@ -1,39 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import CorridorShell from "@/components/corridor-shell";
 import { ApiError, corridorApi } from "@/lib/api-client";
 
+const RideMap = dynamic(() => import("@/components/ride-map"), { ssr: false, loading: () => <div className="h-52 animate-pulse rounded-2xl bg-slate-100" /> });
 type RideStatus = "READY" | "ACTIVE" | "COMPLETED" | "INTERRUPTED" | "EXPIRED";
+type AdminTab = "OVERVIEW" | "TRIPS" | "FEEDBACK";
 type Summary = { activeNow: number; readyNow: number; completedToday: number; distanceTodayMeters: number; faresCalculatedTodayCents: number };
 type Report = { publicId: string; status: RideStatus; pairingStatus: string; createdAt: string; startedAt: string | null; completedAt: string | null; lastActivityAt: string; lastLocationAt: string | null; durationSeconds: number; distanceMeters: number; fareCents: number | null; pointCount: number; interruptionReason: string | null };
 type Dashboard = { summary: Summary; activeRides: Report[]; reports: Report[]; feedback: Feedback[] };
 type Feedback = { id: string; publicId: string; message: string; createdAt: string; status: "NEW" | "REVIEWED" };
+type TelemetryPoint = { latitude: number; longitude: number; accuracyMeters: number | null; speedMps: number | null; recordedAt: string; receivedAt: string; distanceDeltaMeters: number; cumulativeDistanceMeters: number };
+type Telemetry = { ride: Report; points: TelemetryPoint[] };
 type StatusFilter = RideStatus | "ALL";
 const SERVICE_UNAVAILABLE_MESSAGE = "CORRIDOR is temporarily unavailable. Please try again shortly.";
+const statusOptions: Array<{ value: StatusFilter; label: string }> = [{ value: "ALL", label: "All statuses" }, { value: "READY", label: "Ready" }, { value: "ACTIVE", label: "Active" }, { value: "COMPLETED", label: "Completed" }, { value: "INTERRUPTED", label: "Interrupted" }, { value: "EXPIRED", label: "Expired" }];
 
-const statusOptions: Array<{ value: StatusFilter; label: string }> = [
-  { value: "ALL", label: "All statuses" },
-  { value: "READY", label: "Ready" },
-  { value: "ACTIVE", label: "Active" },
-  { value: "COMPLETED", label: "Completed" },
-  { value: "INTERRUPTED", label: "Interrupted" },
-  { value: "EXPIRED", label: "Expired" },
-];
-
-function money(cents: number | null) {
-  return cents == null ? "—" : `A$${(cents / 100).toFixed(2)}`;
-}
-
-function duration(seconds: number) {
-  const minutes = Math.floor(seconds / 60).toString().padStart(2, "0");
-  const remainder = (seconds % 60).toString().padStart(2, "0");
-  return `${minutes}:${remainder}`;
-}
-
-function date(value: string | null) {
-  return value ? new Date(value).toLocaleString() : "—";
-}
+function money(cents: number | null) { return cents == null ? "—" : `A$${(cents / 100).toFixed(2)}`; }
+function duration(seconds: number) { return `${Math.floor(seconds / 60).toString().padStart(2, "0")}:${(seconds % 60).toString().padStart(2, "0")}`; }
+function date(value: string | null) { return value ? new Date(value).toLocaleString() : "—"; }
 
 export default function AdminDashboardClient() {
   const [authenticated, setAuthenticated] = useState(false);
@@ -42,69 +29,43 @@ export default function AdminDashboardClient() {
   const [password, setPassword] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [dateOrder, setDateOrder] = useState<"desc" | "asc">("desc");
+  const [tab, setTab] = useState<AdminTab>("OVERVIEW");
+  const [selectedRide, setSelectedRide] = useState<string | null>(null);
+  const [telemetry, setTelemetry] = useState<Telemetry | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    try {
-      const result = await corridorApi<Dashboard>("/api/admin/dashboard");
-      setDashboard(result);
-      setAuthenticated(true);
-      setError(null);
-    } catch (reason) {
-      if (reason instanceof ApiError && reason.status === 401) setAuthenticated(false);
-      else setError(SERVICE_UNAVAILABLE_MESSAGE);
-    }
+    try { const result = await corridorApi<Dashboard>("/api/admin/dashboard"); setDashboard(result); setAuthenticated(true); setError(null); }
+    catch (reason) { if (reason instanceof ApiError && reason.status === 401) setAuthenticated(false); else setError(SERVICE_UNAVAILABLE_MESSAGE); }
   }, []);
-
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (!authenticated) return; const timer = window.setInterval(() => void load(), 5000); return () => window.clearInterval(timer); }, [authenticated, load]);
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!authenticated || !selectedRide) { setTelemetry(null); return; }
+    let mounted = true;
+    const loadTelemetry = async () => { try { const result = await corridorApi<Telemetry>(`/api/admin/rides/${encodeURIComponent(selectedRide)}/telemetry`); if (mounted) setTelemetry(result); } catch { if (mounted) setError(SERVICE_UNAVAILABLE_MESSAGE); } };
+    void loadTelemetry(); const timer = window.setInterval(() => void loadTelemetry(), 5000);
+    return () => { mounted = false; window.clearInterval(timer); };
+  }, [authenticated, selectedRide]);
 
-  useEffect(() => {
-    if (authenticated !== true) return;
-    const timer = window.setInterval(() => void load(), 5000);
-    return () => window.clearInterval(timer);
-  }, [authenticated, load]);
+  async function login() { setBusy(true); setError(null); try { await corridorApi("/api/admin/login", { method: "POST", body: JSON.stringify({ username, password }) }); setPassword(""); await load(); } catch (reason) { setError(reason instanceof ApiError && reason.status === 401 ? "The admin username or password is not correct." : SERVICE_UNAVAILABLE_MESSAGE); } finally { setBusy(false); } }
+  async function logout() { await corridorApi("/api/admin/logout", { method: "POST" }).catch(() => undefined); setDashboard(null); setTelemetry(null); setSelectedRide(null); setAuthenticated(false); }
 
-  async function login() {
-    setBusy(true);
-    setError(null);
-    try {
-      await corridorApi("/api/admin/login", { method: "POST", body: JSON.stringify({ username, password }) });
-      setPassword("");
-      await load();
-    } catch (reason) {
-      setError(reason instanceof ApiError && reason.status === 401 ? "The admin username or password is not correct." : SERVICE_UNAVAILABLE_MESSAGE);
-    } finally {
-      setBusy(false);
-    }
-  }
+  if (!authenticated) return <Login username={username} password={password} busy={busy} error={error} onUsername={setUsername} onPassword={setPassword} onLogin={login} />;
+  if (!dashboard) return <CorridorShell><p className="text-sm text-slate-600">Loading admin dashboard…</p>{error ? <ErrorMessage error={error} /> : null}</CorridorShell>;
+  const reports = dashboard.reports.filter((ride) => statusFilter === "ALL" || ride.status === statusFilter).sort((left, right) => (dateOrder === "desc" ? -1 : 1) * (new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime()));
+  const inspect = (publicId: string) => { setSelectedRide(publicId); setTab("TRIPS"); };
 
-  async function logout() {
-    await corridorApi("/api/admin/logout", { method: "POST" }).catch(() => undefined);
-    setDashboard(null);
-    setAuthenticated(false);
-  }
-
-  if (authenticated === false) {
-    return <CorridorShell><p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Admin login</p><h1 className="mt-3 text-3xl font-semibold tracking-tight">Administrator access</h1><form className="mt-8 space-y-4" onSubmit={(event) => { event.preventDefault(); void login(); }}><label className="block text-sm font-medium text-slate-700" htmlFor="admin-username">Username<input id="admin-username" name="username" className="mt-2 h-14 w-full rounded-xl border border-slate-300 px-4" type="text" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} /></label><label className="block text-sm font-medium text-slate-700" htmlFor="admin-password">Password<input id="admin-password" name="password" className="mt-2 h-14 w-full rounded-xl border border-slate-300 px-4" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label><button className="min-h-14 w-full rounded-xl bg-slate-950 px-5 font-semibold text-white disabled:opacity-50" disabled={busy || !username || !password}>{busy ? "Signing in…" : "ADMIN LOGIN"}</button></form>{error ? <p className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}</CorridorShell>;
-  }
-
-  if (!dashboard) return <CorridorShell><p className="text-sm text-slate-600">Loading admin dashboard…</p>{error ? <p className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}</CorridorShell>;
-
-  const { summary } = dashboard;
-  const feedback = dashboard.feedback;
-  const reports = dashboard.reports
-    .filter((ride) => statusFilter === "ALL" || ride.status === statusFilter)
-    .sort((left, right) => {
-      const difference = new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime();
-      return dateOrder === "desc" ? -difference : difference;
-    });
-
-  return <CorridorShell><div className="flex items-start justify-between gap-4"><div><p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Admin login</p><h1 className="mt-3 text-3xl font-semibold tracking-tight">Operations dashboard</h1></div><button className="text-sm text-slate-500 underline" onClick={() => void logout()}>Log out</button></div><div className="mt-7 grid grid-cols-2 gap-3"><div className="rounded-xl bg-slate-950 p-4 text-white"><p className="text-2xl font-semibold">{summary.activeNow}</p><p className="mt-1 text-xs text-slate-300">running trips</p></div><div className="rounded-xl bg-slate-100 p-4"><p className="text-2xl font-semibold">{summary.readyNow}</p><p className="mt-1 text-xs text-slate-500">ready trips</p></div><div className="rounded-xl bg-slate-100 p-4"><p className="text-2xl font-semibold">{summary.completedToday}</p><p className="mt-1 text-xs text-slate-500">completed today</p></div><div className="rounded-xl bg-slate-100 p-4"><p className="text-2xl font-semibold">{money(summary.faresCalculatedTodayCents)}</p><p className="mt-1 text-xs text-slate-500">fares calculated</p></div></div><p className="mt-3 text-xs text-slate-500">Completed distance today: {(summary.distanceTodayMeters / 1000).toFixed(2)} km · Updates every five seconds.</p><section className="mt-8"><h2 className="text-lg font-semibold">Running trips</h2>{dashboard.activeRides.length === 0 ? <p className="mt-3 text-sm text-slate-500">No active trips.</p> : <div className="mt-3 space-y-3">{dashboard.activeRides.map((ride) => <ReportCard key={ride.publicId} ride={ride} active />)}</div>}</section><section className="mt-8"><div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><h2 className="text-lg font-semibold">Ride reports</h2><p className="mt-1 text-sm text-slate-500">Filter by status and order by date.</p></div><div className="grid grid-cols-2 gap-2"><label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Status<select className="mt-1 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal normal-case tracking-normal text-slate-900" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}>{statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label><label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Date<select className="mt-1 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal normal-case tracking-normal text-slate-900" value={dateOrder} onChange={(event) => setDateOrder(event.target.value as "desc" | "asc")}><option value="desc">Newest first</option><option value="asc">Oldest first</option></select></label></div></div>{reports.length === 0 ? <p className="mt-3 text-sm text-slate-500">No rides match this filter.</p> : <div className="mt-3 space-y-3">{reports.map((ride) => <ReportCard key={ride.publicId} ride={ride} />)}</div>}</section><section className="mt-8"><h2 className="text-lg font-semibold">Driver feedback</h2>{feedback.length === 0 ? <p className="mt-3 text-sm text-slate-500">No feedback messages.</p> : <div className="mt-3 space-y-3">{feedback.map((item) => <article className="rounded-2xl border border-amber-200 bg-amber-50 p-4" key={item.id}><div className="flex items-center justify-between gap-3"><span className="font-mono text-xs text-slate-500">{item.publicId}</span><span className="text-xs font-semibold uppercase text-amber-800">{item.status}</span></div><p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-800">{item.message}</p><p className="mt-3 text-xs text-slate-500">{date(item.createdAt)}</p></article>)}</div>}</section></CorridorShell>;
+  return <CorridorShell><div className="flex items-start justify-between gap-4"><div><p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Admin login</p><h1 className="mt-3 text-3xl font-semibold tracking-tight">Operations dashboard</h1></div><button className="text-sm text-slate-500 underline" onClick={() => void logout()}>Log out</button></div><nav className="mt-7 flex gap-2 overflow-x-auto border-b border-slate-200" aria-label="Admin dashboard sections">{(["OVERVIEW", "TRIPS", "FEEDBACK"] as AdminTab[]).map((item) => <button key={item} className={`min-h-11 shrink-0 border-b-2 px-3 text-sm font-semibold ${tab === item ? "border-blue-700 text-blue-700" : "border-transparent text-slate-500"}`} onClick={() => setTab(item)}>{item === "OVERVIEW" ? "Overview" : item === "TRIPS" ? "Trips" : "Feedback"}</button>)}</nav>{tab === "OVERVIEW" ? <Overview dashboard={dashboard} onInspect={inspect} /> : null}{tab === "TRIPS" ? <Trips telemetry={telemetry} selectedRide={selectedRide} reports={reports} statusFilter={statusFilter} dateOrder={dateOrder} onStatusFilter={setStatusFilter} onDateOrder={setDateOrder} onInspect={inspect} /> : null}{tab === "FEEDBACK" ? <FeedbackList feedback={dashboard.feedback} /> : null}{error ? <ErrorMessage error={error} /> : null}</CorridorShell>;
 }
 
-function ReportCard({ ride, active = false }: { ride: Report; active?: boolean }) {
-  return <article className={`rounded-2xl border p-4 ${active ? "border-emerald-200 bg-emerald-50" : "border-slate-200"}`}><div className="flex items-center justify-between gap-3"><span className="font-mono text-xs text-slate-500">{ride.publicId}</span><span className="text-xs font-semibold uppercase text-slate-600">{ride.status}</span></div><div className="mt-4 grid grid-cols-3 gap-2 text-center"><div><p className="font-semibold tabular-nums">{duration(ride.durationSeconds)}</p><p className="text-xs text-slate-500">time</p></div><div><p className="font-semibold tabular-nums">{(ride.distanceMeters / 1000).toFixed(2)}</p><p className="text-xs text-slate-500">km</p></div><div><p className="font-semibold tabular-nums">{money(ride.fareCents)}</p><p className="text-xs text-slate-500">fare</p></div></div><div className="mt-4 space-y-1 text-xs leading-5 text-slate-500"><p>Date: {date(ride.completedAt ?? ride.createdAt)}</p><p>Created: {date(ride.createdAt)}</p><p>Last activity: {date(ride.lastActivityAt)}</p><p>Pairing: {ride.pairingStatus} · GPS points: {ride.pointCount}</p>{ride.interruptionReason ? <p>Interruption: {ride.interruptionReason}</p> : null}</div></article>;
-}
+function Login({ username, password, busy, error, onUsername, onPassword, onLogin }: { username: string; password: string; busy: boolean; error: string | null; onUsername: (value: string) => void; onPassword: (value: string) => void; onLogin: () => Promise<void> }) { return <CorridorShell><p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Admin login</p><h1 className="mt-3 text-3xl font-semibold tracking-tight">Administrator access</h1><form className="mt-8 space-y-4" onSubmit={(event) => { event.preventDefault(); void onLogin(); }}><label className="block text-sm font-medium text-slate-700" htmlFor="admin-username">Username<input id="admin-username" className="mt-2 h-14 w-full rounded-xl border border-slate-300 px-4" autoComplete="username" value={username} onChange={(event) => onUsername(event.target.value)} /></label><label className="block text-sm font-medium text-slate-700" htmlFor="admin-password">Password<input id="admin-password" className="mt-2 h-14 w-full rounded-xl border border-slate-300 px-4" type="password" autoComplete="current-password" value={password} onChange={(event) => onPassword(event.target.value)} /></label><button className="min-h-14 w-full rounded-xl bg-slate-950 px-5 font-semibold text-white disabled:opacity-50" disabled={busy || !username || !password}>{busy ? "Signing in…" : "ADMIN LOGIN"}</button></form>{error ? <ErrorMessage error={error} /> : null}</CorridorShell>; }
+function Overview({ dashboard, onInspect }: { dashboard: Dashboard; onInspect: (publicId: string) => void }) { const { summary } = dashboard; return <><div className="mt-7 grid grid-cols-2 gap-3"><SummaryCard value={summary.activeNow} label="running trips" dark /><SummaryCard value={summary.readyNow} label="ready trips" /><SummaryCard value={summary.completedToday} label="completed today" /><SummaryCard value={money(summary.faresCalculatedTodayCents)} label="fares calculated" /></div><p className="mt-3 text-xs text-slate-500">Completed distance today: {(summary.distanceTodayMeters / 1000).toFixed(2)} km · Updates every five seconds.</p><section className="mt-8"><h2 className="text-lg font-semibold">Running trips</h2><p className="mt-1 text-sm text-slate-500">Select a trip to inspect its private GPS telemetry.</p>{dashboard.activeRides.length === 0 ? <p className="mt-3 text-sm text-slate-500">No active trips.</p> : <div className="mt-3 space-y-3">{dashboard.activeRides.map((ride) => <ReportCard key={ride.publicId} ride={ride} active onInspect={onInspect} />)}</div>}</section></>; }
+function Trips({ telemetry, selectedRide, reports, statusFilter, dateOrder, onStatusFilter, onDateOrder, onInspect }: { telemetry: Telemetry | null; selectedRide: string | null; reports: Report[]; statusFilter: StatusFilter; dateOrder: "desc" | "asc"; onStatusFilter: (value: StatusFilter) => void; onDateOrder: (value: "desc" | "asc") => void; onInspect: (publicId: string) => void }) { return <><section className="mt-7"><div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><h2 className="text-lg font-semibold">Ride reports</h2><p className="mt-1 text-sm text-slate-500">Filter by status, then inspect accepted location evidence.</p></div><div className="grid grid-cols-2 gap-2"><label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Status<select className="mt-1 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal normal-case tracking-normal text-slate-900" value={statusFilter} onChange={(event) => onStatusFilter(event.target.value as StatusFilter)}>{statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label><label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Date<select className="mt-1 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal normal-case tracking-normal text-slate-900" value={dateOrder} onChange={(event) => onDateOrder(event.target.value as "desc" | "asc")}><option value="desc">Newest first</option><option value="asc">Oldest first</option></select></label></div></div>{reports.length === 0 ? <p className="mt-3 text-sm text-slate-500">No rides match this filter.</p> : <div className="mt-3 space-y-3">{reports.map((ride) => <ReportCard key={ride.publicId} ride={ride} onInspect={onInspect} />)}</div>}</section>{selectedRide ? <TelemetryPanel telemetry={telemetry} /> : null}</>; }
+function TelemetryPanel({ telemetry }: { telemetry: Telemetry | null }) { if (!telemetry) return <section className="mt-8 rounded-2xl border border-slate-200 p-5"><p className="text-sm text-slate-500">Loading private GPS telemetry…</p></section>; const mapPoints = telemetry.points.map((point) => ({ latitude: point.latitude, longitude: point.longitude, accuracyMeters: point.accuracyMeters, speedMps: point.speedMps, recordedAt: point.recordedAt })); return <section className="mt-8 border-t border-slate-200 pt-8"><p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Trip inspector</p><h2 className="mt-3 text-xl font-semibold">{telemetry.ride.publicId}</h2><p className="mt-2 text-sm leading-6 text-slate-600">Accepted rider GPS points only. Updates every five seconds while open.</p><div className="mt-4"><ReportCard ride={telemetry.ride} /></div>{mapPoints.length > 0 ? <div className="mt-4"><RideMap points={mapPoints} /></div> : null}<div className="mt-4 rounded-2xl border border-slate-200"><div className="border-b border-slate-200 p-4"><h3 className="font-semibold">Accepted locations</h3><p className="mt-1 text-xs leading-5 text-slate-500">Movement means the accepted segment changed by at least 3 m. Smaller changes are no material movement, avoiding GPS-noise false positives.</p></div>{telemetry.points.length === 0 ? <p className="p-4 text-sm text-slate-500">No accepted GPS locations yet.</p> : <div className="max-h-[32rem] divide-y divide-slate-100 overflow-y-auto">{[...telemetry.points].reverse().map((point, index) => <TelemetryPointCard key={`${point.recordedAt}:${index}`} point={point} initial={index === telemetry.points.length - 1} />)}</div>}</div></section>; }
+function TelemetryPointCard({ point, initial }: { point: TelemetryPoint; initial: boolean }) { const moved = point.distanceDeltaMeters >= 3; return <article className="p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-slate-900">{initial ? "Starting point" : moved ? `Movement +${point.distanceDeltaMeters.toFixed(1)} m` : "No material movement"}</p><p className="mt-1 text-xs text-slate-500">Recorded {date(point.recordedAt)} · received {date(point.receivedAt)}</p></div><span className={`rounded-full px-2 py-1 text-xs font-semibold ${moved ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>{moved ? "MOVED" : "STILL"}</span></div><div className="mt-3 grid grid-cols-2 gap-2 text-xs text-slate-600"><p>Lat {point.latitude.toFixed(6)}</p><p>Lng {point.longitude.toFixed(6)}</p><p>Accuracy {point.accuracyMeters == null ? "—" : `${point.accuracyMeters.toFixed(1)} m`}</p><p>Total {(point.cumulativeDistanceMeters / 1000).toFixed(3)} km</p></div></article>; }
+function FeedbackList({ feedback }: { feedback: Feedback[] }) { return <section className="mt-7"><h2 className="text-lg font-semibold">Driver feedback</h2>{feedback.length === 0 ? <p className="mt-3 text-sm text-slate-500">No feedback messages.</p> : <div className="mt-3 space-y-3">{feedback.map((item) => <article className="rounded-2xl border border-amber-200 bg-amber-50 p-4" key={item.id}><div className="flex items-center justify-between gap-3"><span className="font-mono text-xs text-slate-500">{item.publicId}</span><span className="text-xs font-semibold uppercase text-amber-800">{item.status}</span></div><p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-800">{item.message}</p><p className="mt-3 text-xs text-slate-500">{date(item.createdAt)}</p></article>)}</div>}</section>; }
+function SummaryCard({ value, label, dark = false }: { value: string | number; label: string; dark?: boolean }) { return <div className={`rounded-xl p-4 ${dark ? "bg-slate-950 text-white" : "bg-slate-100"}`}><p className="text-2xl font-semibold">{value}</p><p className={`mt-1 text-xs ${dark ? "text-slate-300" : "text-slate-500"}`}>{label}</p></div>; }
+function ReportCard({ ride, active = false, onInspect }: { ride: Report; active?: boolean; onInspect?: (publicId: string) => void }) { return <article className={`rounded-2xl border p-4 ${active ? "border-emerald-200 bg-emerald-50" : "border-slate-200"}`}><div className="flex items-center justify-between gap-3"><span className="font-mono text-xs text-slate-500">{ride.publicId}</span><span className="text-xs font-semibold uppercase text-slate-600">{ride.status}</span></div><div className="mt-4 grid grid-cols-3 gap-2 text-center"><div><p className="font-semibold tabular-nums">{duration(ride.durationSeconds)}</p><p className="text-xs text-slate-500">time</p></div><div><p className="font-semibold tabular-nums">{(ride.distanceMeters / 1000).toFixed(2)}</p><p className="text-xs text-slate-500">km</p></div><div><p className="font-semibold tabular-nums">{money(ride.fareCents)}</p><p className="text-xs text-slate-500">fare</p></div></div><div className="mt-4 space-y-1 text-xs leading-5 text-slate-500"><p>Date: {date(ride.completedAt ?? ride.createdAt)}</p><p>Last location: {date(ride.lastLocationAt)}</p><p>Pairing: {ride.pairingStatus} · GPS points: {ride.pointCount}</p>{ride.interruptionReason ? <p>Interruption: {ride.interruptionReason}</p> : null}</div>{onInspect ? <button className="mt-4 min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm font-semibold text-slate-800" onClick={() => onInspect(ride.publicId)}>INSPECT GPS</button> : null}</article>; }
+function ErrorMessage({ error }: { error: string }) { return <p className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>; }

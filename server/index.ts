@@ -1,7 +1,7 @@
 import http from "node:http";
 import { URL } from "node:url";
 import db from "./db";
-import { adminDashboard } from "./admin-dashboard";
+import { adminDashboard, adminRideTelemetry } from "./admin-dashboard";
 import { adminSessionCookie, clearAdminSessionCookie, findAdminSession, initializeAdminUser, loginAdmin, logoutAdmin, readAdminSessionCookie } from "./admin-auth";
 import {
   beginRide,
@@ -161,6 +161,16 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
         return;
       }
       send(res, 200, adminDashboard(db));
+      return;
+    }
+
+    if (req.method === "GET" && parts[0] === "api" && parts[1] === "admin" && parts[2] === "rides" && parts[3] && parts[4] === "telemetry" && parts.length === 5) {
+      const admin = findAdminSession(db, readAdminSessionCookie(req.headers.cookie));
+      if (!admin) {
+        send(res, 401, { error: "ADMIN_LOGIN_REQUIRED" });
+        return;
+      }
+      send(res, 200, adminRideTelemetry(db, decodeURIComponent(parts[3])));
       return;
     }
 

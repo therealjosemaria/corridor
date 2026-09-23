@@ -19,6 +19,17 @@ type AdminRideRow = {
   point_count: number;
 };
 
+type AdminPointRow = {
+  latitude: number;
+  longitude: number;
+  accuracy_meters: number | null;
+  speed_mps: number | null;
+  recorded_at: string;
+  received_at: string;
+  distance_delta_meters: number;
+  cumulative_distance_meters: number;
+};
+
 function durationSeconds(ride: AdminRideRow, now: Date) {
   if (!ride.started_at) return 0;
   if (ride.duration_seconds != null) return ride.duration_seconds;
@@ -75,5 +86,35 @@ export function adminDashboard(db: Db, now = new Date()) {
     activeRides: active,
     reports,
     feedback,
+  };
+}
+
+/** Private, operational telemetry. It is never included in public activity. */
+export function adminRideTelemetry(db: Db, publicId: string, now = new Date()) {
+  const ride = db.prepare(
+    `SELECT r.id, r.public_id, r.status, r.pairing_status, r.created_at, r.started_at,
+            r.completed_at, r.last_activity_at, r.last_location_at, r.distance_meters,
+            r.duration_seconds, r.fare_cents, r.fare_policy_id, r.interruption_reason,
+            (SELECT COUNT(*) FROM ride_points p WHERE p.ride_id = r.id) AS point_count
+     FROM rides r WHERE r.public_id = ?`
+  ).get(publicId) as AdminRideRow | undefined;
+  if (!ride) throw new Error("RIDE_NOT_FOUND");
+  const points = db.prepare(
+    `SELECT latitude, longitude, accuracy_meters, speed_mps, recorded_at, received_at,
+            distance_delta_meters, cumulative_distance_meters
+     FROM ride_points WHERE ride_id = ? ORDER BY recorded_at DESC LIMIT 200`
+  ).all(ride.id) as AdminPointRow[];
+  return {
+    ride: report(db, ride, now),
+    points: points.reverse().map((point) => ({
+      latitude: point.latitude,
+      longitude: point.longitude,
+      accuracyMeters: point.accuracy_meters,
+      speedMps: point.speed_mps,
+      recordedAt: point.recorded_at,
+      receivedAt: point.received_at,
+      distanceDeltaMeters: point.distance_delta_meters,
+      cumulativeDistanceMeters: point.cumulative_distance_meters,
+    })),
   };
 }

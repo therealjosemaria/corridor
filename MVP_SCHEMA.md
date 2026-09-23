@@ -79,6 +79,7 @@ The home page should not contain a separate driver CTA. Driver entry is created 
 | `POST` | `/api/rides/[publicId]/finalize` | Rider session + `ACTIVE` ride | Optionally capture PayID and settlement preference, calculate final fare, transition to `COMPLETED`. |
 | `GET` | `/api/rides/history` | Rider session | Return that guest session's recent rides. |
 | `GET` | `/api/rides/driver-history` | Driver session | Return that driver guest session's completed trips. |
+| `GET` | `/api/admin/rides/[publicId]/telemetry` | Admin session | Return private accepted GPS-point telemetry for operational inspection. |
 | `GET` | `/api/public/rides` | Public | Return sanitized activity only. |
 | `GET` | `/api/health` | Public or restricted | Report process/database health without exposing secrets or ride data. |
 

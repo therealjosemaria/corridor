@@ -257,6 +257,7 @@ All requests use JSON over HTTPS. Responses are participant-scoped. Every mutati
 | `POST` | `/api/rides/:publicId/finalize` | Rider session | Optionally stores PayID and settlement preference; `ACTIVE → COMPLETED` |
 | `GET` | `/api/rides/history` | Rider session | Rider's recent rides only |
 | `GET` | `/api/rides/driver-history` | Driver session | Driver's completed trips only |
+| `GET` | `/api/admin/rides/:publicId/telemetry` | Admin session | Private accepted GPS points and movement evidence for one ride |
 | `GET` | `/api/public/rides` | Anyone | Sanitized activity only |
 
 ### Authorization matrix
