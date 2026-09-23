@@ -4,7 +4,7 @@ This file is the working handoff for the current development cycle. It contains 
 
 ## Snapshot
 
-- Repository status: Phase 4 completion/history/public-activity slice implemented; recovery, supervision, tunnel deployment, and physical trial remain.
+- Repository status: recovery and deployment handoff implemented; Pi service/tunnel installation and physical trial remain.
 - GitHub access: private repository `therealjosemaria/corridor` exists; local `main` tracks `origin/main`.
 - Product stage: implementation handoff / pre-trial vertical slice.
 - Current objective: build and verify the smallest working `QR → Begin → GPS/timer/map/fare → PayID → Finalize → history/public activity` flow.
@@ -116,10 +116,9 @@ The concrete technology versions and repository layout are recorded in [`FINAL_A
 
 ### Still required before the first run
 
-- Add recovery/outage states, process heartbeat, and `INTERRUPTED` handling.
-- Add the remaining recovery and outage tests.
-- Wire Pi process supervision and the dedicated HTTPS tunnel.
-- Add a two-phone moving-vehicle test checklist.
+- Install/enable the supplied Pi systemd service and configure the dedicated HTTPS tunnel.
+- Set the cloud frontend API origin and verify cross-origin credentials through the tunnel.
+- Run the two-phone moving-vehicle trial and record observations.
 
 ### Deliberately deferred
 
@@ -127,7 +126,7 @@ The concrete technology versions and repository layout are recorded in [`FINAL_A
 
 ### Current status
 
-The product structure is sufficiently defined to continue implementation. Phase 2 provides guest sessions and pairing; Phase 3 provides server-filtered GPS, distance, fare, active meter, and map; Phase 4 now provides external PayID capture, normal completion, rider history, and sanitized public activity. The next phase is recovery and deployment hardening.
+The product structure is sufficiently defined to continue implementation. Phase 2 provides guest sessions and pairing; Phase 3 provides server-filtered GPS, distance, fare, active meter, and map; Phase 4 provides external PayID capture, normal completion, rider history, and sanitized public activity; Phase 5 provides persisted heartbeat recovery, rider resume/interrupt decisions, timeout interruption, and explicit UI states. Deployment instructions, a systemd unit, environment template, and health check are now in `deploy/`. The next step is installing and testing the service/tunnel on the Pi, followed by the physical trial.
 
 ## QR branding direction (proposed)
 
@@ -299,10 +298,10 @@ GET  /public/rides
 
 ## Next actions
 
-1. Add API health/reconnecting states and restart recovery with `INTERRUPTED`.
-2. Add focused recovery/outage tests and a two-phone moving-vehicle test checklist.
-3. Wire Pi process supervision and a dedicated HTTPS tunnel.
-4. Test the complete flow, record observations, and promote only validated core changes to `AGENTS.md`.
+1. Install/enable Pi process supervision and configure a dedicated HTTPS tunnel.
+2. Verify frontend-to-Pi API health, cookies, pairing, and location requests over HTTPS.
+3. Run the two-phone moving-vehicle trial and record observations.
+4. Promote only validated core changes to `AGENTS.md`.
 
 ## Change log
 
@@ -317,3 +316,6 @@ GET  /public/rides
 - Verified Phase 3 with seven domain tests, TypeScript, lint, production build, and a real two-client HTTP GPS smoke test.
 - Implemented Phase 4 PayID capture/copy, normal completion, rider history, and sanitized public activity.
 - Verified Phase 4 with nine domain tests, TypeScript, lint, production build, and a real two-client HTTP finalization/history/public smoke test.
+- Implemented Phase 5 runtime heartbeat, restart recovery prompts, rider resume/interrupt actions, timeout interruption, and interrupted-ride UI.
+- Verified Phase 5 with eleven domain tests, TypeScript, lint, and production build.
+- Added Pi deployment artifacts, runtime environment template, systemd service definition, health check, and restart-recovery smoke test.

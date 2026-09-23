@@ -17,11 +17,20 @@ import {
 } from "./core";
 import { recordLocation } from "./location";
 import { publicActivity } from "./public-activity";
+import { expireReadyRides, expireRecoveryPrompts, heartbeat, interruptRide, markStartup, promptActiveRides, resumeRide } from "./recovery";
 
 const port = Number(process.env.PORT ?? 5000);
 const frontendOrigin = process.env.CORRIDOR_FRONTEND_ORIGIN ?? "http://localhost:3000";
 
 initializeCoreSchema(db);
+markStartup(db);
+promptActiveRides(db);
+expireReadyRides(db);
+const recoveryTimer = setInterval(() => {
+  heartbeat(db);
+  expireRecoveryPrompts(db);
+  expireReadyRides(db);
+}, 10000);
 
 function requestOrigin(req: http.IncomingMessage) {
   return process.env.CORRIDOR_PUBLIC_ORIGIN ?? req.headers.origin ?? frontendOrigin;
@@ -172,6 +181,16 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
       return;
     }
 
+    if (req.method === "POST" && parts[3] === "resume" && parts.length === 4) {
+      send(res, 200, resumeRide(db, publicId, session ?? { id: "", role: "DRIVER" }));
+      return;
+    }
+
+    if (req.method === "POST" && parts[3] === "interrupt" && parts.length === 4) {
+      send(res, 200, interruptRide(db, publicId, session ?? { id: "", role: "DRIVER" }));
+      return;
+    }
+
     send(res, 404, { error: "NOT_FOUND" });
   } catch (error) {
     const message = error instanceof Error ? error.message : "REQUEST_FAILED";
@@ -188,6 +207,7 @@ server.listen(port, "0.0.0.0", () => {
 });
 
 function shutdown() {
+  clearInterval(recoveryTimer);
   server.close(() => {
     db.close();
     process.exit(0);

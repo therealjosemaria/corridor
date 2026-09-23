@@ -1,0 +1,45 @@
+# CORRIDOR Pi deployment
+
+The Raspberry Pi owns the Node API and SQLite database. The cloud frontend calls it through a dedicated HTTPS tunnel.
+
+## First setup
+
+From the repository on the Pi:
+
+```bash
+npm ci
+cp .env.example .env
+npm run db:init
+./deploy/health-check.sh
+```
+
+Set `CORRIDOR_FRONTEND_ORIGIN` and `CORRIDOR_PUBLIC_ORIGIN` in `.env` to the actual frontend origin before exposing the API publicly. Keep `.env` private and do not commit it.
+
+## Run under systemd
+
+```bash
+sudo cp deploy/corridor-api.service /etc/systemd/system/corridor-api.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now corridor-api
+sudo systemctl status corridor-api
+```
+
+The service restarts the API process after a crash. The application startup path reloads SQLite, records a heartbeat, prompts active rides for rider confirmation, and transitions unanswered recovery prompts to `INTERRUPTED`.
+
+## Tunnel
+
+The existing local launcher points at port `5000`, which matches the service file. Use a dedicated CORRIDOR Cloudflare Tunnel configuration for real testing; the existing Codex/Tailscale access tunnel is not the CORRIDOR deployment.
+
+For a temporary local trial only:
+
+```bash
+cloudflared tunnel --url http://127.0.0.1:5000
+```
+
+Prefer a named tunnel with a stable API hostname before inviting outside testers. Set the frontend build-time variable `NEXT_PUBLIC_CORRIDOR_API_BASE_URL` to that HTTPS API hostname.
+
+## Health check
+
+```bash
+CORRIDOR_API_URL=http://127.0.0.1:5000 ./deploy/health-check.sh
+```

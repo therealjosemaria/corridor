@@ -27,6 +27,8 @@ export type RideView = {
   durationSeconds: number;
   fareCents: number | null;
   driverPayId: string | null;
+  recoveryRequired: boolean;
+  interruptionReason: string | null;
   points: Array<{ latitude: number; longitude: number; accuracyMeters: number | null; speedMps: number | null; recordedAt: string }>;
   riderCanRegenerateQr: boolean;
   qrUrl: string | null;
@@ -159,6 +161,10 @@ type RideRow = {
   distance_meters: number;
   fare_cents: number | null;
   driver_pay_id: string | null;
+  duration_seconds: number | null;
+  recovery_prompted_at: string | null;
+  resumed_at: string | null;
+  interruption_reason: string | null;
 };
 
 type PairingAttemptRow = {
@@ -184,9 +190,9 @@ function viewForRow(db: Db, row: RideRow, rider: boolean, now = new Date()): Rid
   if (rider && row.status === "READY" && attempt?.status === "ISSUED" && !expiry(attempt.qr_expires_at)) {
     qrUrl = `/join/${encodeURIComponent(row.public_id)}?token=${encodeURIComponent("redacted")}`;
   }
-  const durationSeconds = row.started_at ? Math.max(0, Math.floor(((row.completed_at ? new Date(row.completed_at) : now).getTime() - new Date(row.started_at).getTime()) / 1000)) : 0;
+  const durationSeconds = row.duration_seconds ?? (row.started_at ? Math.max(0, Math.floor(((row.completed_at ? new Date(row.completed_at) : now).getTime() - new Date(row.started_at).getTime()) / 1000)) : 0);
   const policyRow = db.prepare("SELECT fare_policy_id FROM rides WHERE id = ?").get(row.id) as { fare_policy_id: string };
-  const fareCents = row.status === "READY" ? null : row.fare_cents ?? calculateFare(farePolicy(db, policyRow.fare_policy_id), row.distance_meters, durationSeconds);
+  const fareCents = row.status === "ACTIVE" ? calculateFare(farePolicy(db, policyRow.fare_policy_id), row.distance_meters, durationSeconds) : row.status === "COMPLETED" ? row.fare_cents : null;
   const points = db.prepare(
     `SELECT latitude, longitude, accuracy_meters, speed_mps, recorded_at
      FROM ride_points WHERE ride_id = ? ORDER BY recorded_at ASC, id ASC`
@@ -202,6 +208,8 @@ function viewForRow(db: Db, row: RideRow, rider: boolean, now = new Date()): Rid
     durationSeconds,
     fareCents,
     driverPayId: rider ? row.driver_pay_id : null,
+    recoveryRequired: row.status === "ACTIVE" && row.recovery_prompted_at != null && row.resumed_at == null,
+    interruptionReason: row.interruption_reason,
     points: rider || row.driver_session_id ? points.map((point) => ({ latitude: point.latitude, longitude: point.longitude, accuracyMeters: point.accuracy_meters, speedMps: point.speed_mps, recordedAt: point.recorded_at })) : [],
     riderCanRegenerateQr: rider && row.status === "READY",
     qrUrl,
