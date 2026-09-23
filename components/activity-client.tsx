@@ -25,7 +25,7 @@ export default function ActivityClient() {
 
   const active = rides.filter((ride) => ride.status === "ACTIVE").length;
   return (
-    <CorridorShell showBackToHome>
+    <CorridorShell>
       <p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">CORRIDOR live</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight">Activity</h1>
       <div className="mt-6 grid grid-cols-2 gap-3"><div className="rounded-xl bg-slate-950 p-4 text-white"><p className="text-2xl font-semibold">{active}</p><p className="mt-1 text-xs text-slate-300">active now</p></div><div className="rounded-xl bg-slate-100 p-4"><p className="text-2xl font-semibold">{rides.length}</p><p className="mt-1 text-xs text-slate-500">recent rides</p></div></div>

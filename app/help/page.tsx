@@ -2,7 +2,7 @@ import CorridorShell from "@/components/corridor-shell";
 
 export default function HelpPage() {
   return (
-    <CorridorShell showBackToHome>
+    <CorridorShell>
       <p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">How it works</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight">A simple digital handshake</h1>
       <ol className="mt-7 space-y-5 text-sm leading-6 text-slate-600">

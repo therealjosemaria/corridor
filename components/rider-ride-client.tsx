@@ -174,7 +174,7 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
   }
 
   return (
-    <CorridorShell showBackToHome>
+    <CorridorShell>
       <p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Rider</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight">Show your QR</h1>
       <p className="mt-3 text-sm leading-6 text-slate-600">Ask a driver going your way, then show them this code.</p>
