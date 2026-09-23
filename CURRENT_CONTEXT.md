@@ -1,0 +1,314 @@
+# CORRIDOR Current Context
+
+This file is the working handoff for the current development cycle. It contains transient implementation context as well as links back to the durable rules in [`AGENTS.md`](AGENTS.md). Update it as work progresses; promote settled core decisions into `AGENTS.md`.
+
+## Snapshot
+
+- Repository status: architecture documentation plus initial Next/TypeScript/SQLite scaffolding; the user-facing application and API service are not implemented yet.
+- GitHub access: SSH authentication verified for the account `therealjosemaria`; no repository created and no code pushed.
+- Product stage: implementation handoff / pre-trial vertical slice.
+- Current objective: build the smallest working `QR → Begin → GPS/timer/map/fare → PayID → Finalize → history/public activity` flow.
+- Deployment direction: cloud-hosted frontend/page shell plus Raspberry Pi as the always-on authoritative API/database host; public access method still needs to be wired and tested.
+- Initial trial assumption: rides average roughly five minutes and location samples are sent every ten seconds.
+- Final architecture: [`FINAL_ARCHITECTURE.md`](FINAL_ARCHITECTURE.md).
+- Frontend: Next.js 16.1.0, React 19.2.3, TypeScript, and Tailwind 4.x following the `sydremoapp` structure.
+- Backend: Node.js 22.22.0 API on the Raspberry Pi; the Pi remains authoritative.
+- Data store: SQLite through `better-sqlite3` 13.0.3 and direct SQL; no ORM.
+- Map: Leaflet 1.9.4 + React-Leaflet 5.0.0 using OpenStreetMap-compatible tiles and attribution.
+- Real-time transport: polling initially; SSE/WebSocket is not required yet.
+- Schema: [`MVP_SCHEMA.md`](MVP_SCHEMA.md) and initial [`server/schema.sql`](server/schema.sql) exist.
+- QR lifecycle: initial five-minute expiry; single-use on successful scan; rider regeneration invalidates the previous token and pending attempt; pairing code expires five minutes after scan.
+- Recovery UX: after a recoverable server interruption, ask the rider whether the ride is still going. Resume only after rider confirmation; otherwise end as `INTERRUPTED` with a descriptive system-failure reason.
+- Availability UX: the cloud page may remain live while the Pi API is down; show temporary outage/reconnecting states and disable server-dependent actions instead of generating local QR/codes or stale confirmations.
+
+## Frontend reference inspected
+
+The reference frontend is `/home/jmos0905/central-hub/dave-workspace/sydremoapp`.
+
+- Next.js App Router with TypeScript and React.
+- Tailwind CSS with a small custom palette: navy primary (`#0f172a`), blue accent (`#1e40af`), muted blue-grey (`#64748b`).
+- Root `app/` routes, shared `components/`, and a simple responsive header/footer shell.
+- Layout style is deliberately restrained: centered max-width containers, white surfaces, light neutral borders, compact typography, and mobile-first spacing.
+- CORRIDOR should reuse these conventions, but active ride and driver-join screens should use a focused app shell without unnecessary marketing navigation or footer content.
+
+## Final architecture (pending implementation)
+
+This is the implementation blueprint. It is intentionally small and remains reversible where trial evidence may change product behavior.
+
+### Application shape
+
+- A Next.js frontend/page shell hosted in the cloud, with a separate authoritative Node.js API on the Raspberry Pi.
+- The frontend calls the Pi API through a dedicated HTTPS tunnel; the cloud page can remain reachable while the API is unavailable.
+- App Router pages and frontend components live in the same repository as the API and schema, but cloud/server deployment boundaries remain explicit.
+- TypeScript throughout, with Tailwind used for the initial visual system.
+- Server-side ride service owns state transitions, fare calculation, location filtering, and public-data sanitization.
+- Browser clients use ordinary HTTP polling first; add push transport only after a measured need.
+
+### User-facing routes
+
+```text
+/                         Landing / create a ride
+/ride/[publicId]          Passenger ride screen and QR
+/join/[publicId]          Driver QR landing and BEGIN RIDE
+/activity                 Public live activity
+/history                  Passenger guest-session history
+```
+
+The public URL uses the ride alias plus an opaque join token where required. Internal UUIDs must not appear in browser URLs or public responses.
+
+### Initial code organization
+
+```text
+app/
+  page.tsx
+  ride/[publicId]/page.tsx
+  join/[publicId]/page.tsx
+  activity/page.tsx
+  history/page.tsx
+  api/rides/route.ts
+  api/rides/[publicId]/route.ts
+  api/rides/[publicId]/pair/route.ts
+  api/rides/[publicId]/begin/route.ts
+  api/rides/[publicId]/location/route.ts
+  api/rides/[publicId]/finalize/route.ts
+  api/public/rides/route.ts
+components/
+  corridor-shell.tsx
+  ride-meter.tsx
+  ride-map.tsx
+  ride-qr.tsx
+  payid-handoff.tsx
+  public-activity.tsx
+lib/
+  rides/
+    service.ts
+    state.ts
+    fare.ts
+    location-filter.ts
+  sessions.ts
+  public-sanitizer.ts
+  db.ts
+```
+
+The concrete technology versions and repository layout are recorded in [`FINAL_ARCHITECTURE.md`](FINAL_ARCHITECTURE.md).
+
+## MVP readiness review
+
+### Already defined
+
+- Product hypothesis and low-friction guest-first flow.
+- QR presentation: standard QR with `CORRIDOR` underneath.
+- Two-sided QR pairing with a driver-generated four-digit code entered by the passenger.
+- Server-owned ride state and restart recovery direction.
+- Guest sessions, fresh ride IDs, privacy boundary, fare semantics, and external payment handoff.
+- Ten-second initial GPS sampling and short-ride trial assumption.
+- Leaflet map approach and Raspberry Pi hosting direction.
+
+### Still required before the first run
+
+- Implement the Next.js/TypeScript/Tailwind screens from the frontend reference conventions.
+- Implement the API service against the existing SQLite schema and migrations.
+- Add the QR encoder, Leaflet integration, and participant-scoped API client behavior.
+- Define the participant authorization rules: rider session creates/finalizes/sends location; paired driver session begins; public requests receive sanitized data only.
+- Implement opaque QR join tokens, pairing-code hashing/expiry/rate limits, and session cookies.
+- Implement the legal state-transition service and idempotent write behavior.
+- Implement the provisional fare policy and 15-minute `READY` expiry as configurable values.
+- Implement GPS filtering thresholds and map tile attribution.
+- Wire a local development command, Pi process supervision, and the dedicated HTTPS tunnel.
+- Add basic automated tests plus a two-phone moving-vehicle test checklist.
+
+### Deliberately deferred
+
+- Accounts, ratings, matching, dispatch, navigation, payment verification, WebSockets/SSE, complex map matching, redundant hosting, and second-copy database backups.
+
+### Current status
+
+The product structure is sufficiently defined to begin implementation. Initial package, configuration, and SQLite schema scaffolding exists, but the UI, API service, tests, and process supervision are intentionally still incomplete so Luna can implement the vertical slice from the final handoff.
+
+## QR branding direction (proposed)
+
+The attached concept uses a 12-sided outer ring and a 12-point CORRIDOR `C`. The QR should remain a standards-compliant QR matrix; the distinctive geometry should be used as a branded carrier around it and, only if scan testing supports it, as a small central logo treatment.
+
+Constraints for the MVP QR:
+
+- The encoded payload is a fresh opaque ride join URL/token for every ride.
+- The 12-sided ring is outside the QR quiet zone and must not touch the encoded modules.
+- Preserve the three finder patterns, timing patterns, high contrast, and generous quiet zone.
+- Use high error correction if a central logo covers any modules.
+- Do not make every QR module arbitrarily rounded or decorative until real-device scans pass.
+- Test the rider-held QR at phone-camera distance, low light, glare, motion, and different screen brightnesses.
+- The branding signals “CORRIDOR ride request”; it is not a security mechanism. The HTTPS domain and opaque token remain the trust signals.
+
+The selected MVP presentation is option B from the concept sheet: a standard black-and-white QR with the `CORRIDOR` wordmark directly underneath. The 12-sided logo geometry is deferred; a central logo or framed variant can be tested later only if scan reliability remains strong.
+
+### Leaflet reference inspected
+
+The existing implementation is `/home/jmos0905/central-hub/dave-workspace/mvp-frontend`.
+
+- It is a Create React App frontend using React 19, Leaflet 1.9, and `react-leaflet` 5.
+- Useful pieces include `MapContainer`, `TileLayer`, `Polyline`, `CircleMarker`, `Marker`, Haversine distance, and bearing/path helpers.
+- Its current map data is demo/static: fixed coordinates, corridors, representative cars, and animated flow. CORRIDOR should reuse the rendering approach but replace those values with the server-backed accepted ride points.
+- The Leaflet map should be a client-only component when moved into the Next.js frontend.
+
+### Hosting assessment
+
+“Verso” appears likely to mean Vercel. The final direction is cloud frontend/page shell plus the authoritative Raspberry Pi Node.js API and SQLite database through a dedicated HTTPS tunnel. The architecture must not depend on in-memory function state: rides, pairing state, sessions, and points belong in the Pi database.
+
+The first version should use short HTTP requests: QR/pairing/begin/finalize writes, periodic location writes, and periodic status reads. No ride should hold an open server request. Rough load planning is approximately 0.4 requests/second per active ride if location and meter polling both run every five seconds; at scale, database writes and polling frequency are likely to become the bottleneck before application code.
+
+Vercel is therefore an optional initial frontend deployment candidate, not the authoritative backend. Revisit ingestion batching/queues, database scaling, and possibly a dedicated service only after measured traffic requires them.
+
+### Raspberry Pi host checked
+
+The current environment is the Raspberry Pi itself:
+
+- Hostname: `0905rp5`
+- Architecture: `aarch64`
+- CPU: 4 × ARM Cortex-A76, up to 2.4 GHz
+- Memory: 7.9 GiB RAM, approximately 6.6 GiB available at check time
+- Storage: 119.1 GB `mmcblk0`; root filesystem is 117 GB with 91 GB available and 22 GB used
+- Swap: 2 GB zram
+- Current load at check time: low
+
+This is more than enough for the first low-traffic CORRIDOR backend. The storage capacity is comfortable for ride records and GPS points, but the boot device is a microSD card; write volume, backups, and eventual USB/SSD migration should be considered before sustained production use.
+
+An existing Cloudflare Tunnel launcher is present at `/home/jmos0905/services/cloudflared/cloudflared.sh`, configured to expose `localhost:5000`. At the time of inspection no process was listening on port 5000 and the tunnel was not active. Phones outside the Pi's local network will need a working tunnel, public reverse proxy, or other reachable HTTPS endpoint.
+
+The tunnel being used for Codex/Tailscale phone access is not evidence for CORRIDOR capacity. It has been stable in single-user testing, but multi-user tunnel behavior must be measured separately once the CORRIDOR server is running.
+
+For the current experiment, automated backup infrastructure is deferred because the Pi has ample free storage. Local database snapshots can be added later. Free disk space is capacity, not a backup: protection from microSD failure or accidental deletion will eventually require a second copy on separate storage.
+
+The immediate recovery requirement is narrower: after a process crash or power outage, the server should reload the durable database, preserve completed rides, and use the rider confirmation flow for stale `ACTIVE` rides. A rider who confirms can resume; a rider who declines or does not answer produces terminal `INTERRUPTED`. This is restart recovery, not fault tolerance or a second-copy backup. The recovery grace period remains to be chosen during implementation.
+
+### Candidate outage-recovery policy
+
+This is still exploratory. Persist an approximate server heartbeat while the process is running, then compare the last persisted heartbeat with startup time after recovery. Also evaluate each ride's own `lastActivityAt`/`lastLocationAt`; outage duration alone is not enough.
+
+Current recovery rule to implement and test:
+
+- `COMPLETED`: always preserve.
+- `READY` or pairing-pending: allow continuation only if its normal expiry window has not passed.
+- `ACTIVE` with a short outage (for example, under one minute): show the rider an explicit resume/terminate prompt.
+- Rider confirms: resume `ACTIVE` metering after a fresh server acknowledgment.
+- Rider declines or does not answer: transition to terminal `INTERRUPTED`, preserving last known measurements but labelling unknown/untrusted fields clearly.
+- `ACTIVE` with a longer outage: show the same recovery prompt if the rider reconnects; otherwise transition to `INTERRUPTED` after the recovery window.
+
+The exact recovery grace period and how to handle a finalize request sent during the outage remain open. Do not automatically mark an interrupted ride as paid or normally completed.
+
+For maximum simplicity, the Pi can own both the Node.js API and the initial database. SQLite is a reasonable first database if one backend process owns writes; migrate to Postgres when measured concurrency, backups, or operational needs justify it. Do not have Vercel serverless functions and the Pi write to the same local SQLite file.
+
+## Trial measurements to add later
+
+- Sustained tunnel requests with multiple phones.
+- API latency and error rate under concurrent active rides.
+- GPS sample acceptance/rejection rate at ten-second intervals.
+- Actual ride duration and sample counts.
+- SQLite write rate, database size growth, and microSD health.
+- Upload bandwidth and behavior during simultaneous public activity polling.
+
+### Initial Vercel Hobby estimate
+
+The current Vercel Hobby documentation lists, per month, 1,000,000 function invocations, 4 active CPU-hours, 100 GB-hours of provisioned memory, and 100 GB of fast data transfer. Function concurrency can autoscale much higher than this, but the monthly included usage and external database limits are more likely to matter for this product.
+
+At one location write and one status poll every five seconds, one 30-minute ride creates roughly 720 API invocations before ordinary page requests. That gives a rough ceiling of about 1,300 such rides per month from the invocation allowance alone, or about 40–45 per day, before other usage. Ten-second intervals roughly halve the request count. These are planning estimates, not guarantees.
+
+Vercel documents Hobby as personal/non-commercial use only. A private founder test may fit that posture; an investor-facing or publicly operated commercial deployment should be checked against the current Vercel terms and may require Pro even at low traffic.
+
+## Decisions already in force
+
+The stable product and architecture decisions are in [`AGENTS.md`](AGENTS.md). In brief:
+
+1. Physical-world matching comes first; CORRIDOR does not dispatch or match rides.
+2. The driver joins as a guest by scanning a passenger QR and presses **BEGIN RIDE**.
+3. The server owns authoritative ride state: `READY → ACTIVE → COMPLETED`, with eventual `EXPIRED` cleanup.
+4. Each ride has a fresh random internal identity and unrelated public ride alias.
+5. Guest sessions are token-based; no mandatory accounts or passwords.
+6. GPS is used for distance and journey evidence, not navigation.
+7. Fare is configurable and is only a calculated fare until external payment is verified.
+8. PayID is entered by the passenger and must remain private.
+9. Public activity is sanitized and ride-centric, with no persistent person identity.
+10. Connectivity and individual subsystem failures must not destroy an active ride.
+11. MVP public activity may show exact calculated fares, rough distances, and approximate start/end areas for investor/demo visibility. Fresh per-ride public IDs prevent direct ID-based linking, but do not guarantee that timing or route clues cannot create an inference.
+12. QR scanning must be followed by a one-time four-digit driver pairing code entered by the passenger before the driver can begin the ride.
+
+## Pairing-code flow
+
+The pairing code is generated by the server after the driver scans the passenger's QR. The driver sees/tells the code to the passenger. The passenger types the code on the passenger screen, completing the pairing. Only then does the driver receive the **BEGIN RIDE** action.
+
+Implementation requirements:
+
+- Never put the code in the QR URL or public ride payload.
+- Create a pending driver guest session on QR scan and bind the first successful verification to it.
+- Expire the code after a short READY-period window and invalidate it after success.
+- Rate-limit failed attempts and cap attempts per ride/session.
+- Treat the code as proximity confirmation, not proof of a person's identity.
+
+## Proposed first implementation shape
+
+### Passenger
+
+- Create a ride/session.
+- Show a QR containing a short-lived/random join URL or token, never personal information.
+- Display active meter: status, elapsed time, distance, fare, and small route map.
+- Enter/copy the driver's PayID at completion.
+- Finalize the ride and view the completed record in history.
+
+### Driver
+
+- Scan the QR with the normal phone camera.
+- Open a mobile web join page as a guest.
+- Press **BEGIN RIDE**.
+- Remain minimally involved afterward.
+
+### Server
+
+- Create and validate ride/session identities.
+- Enforce legal state transitions.
+- Accept and filter location points while active.
+- Calculate duration, distance, and configurable fare.
+- Persist completed history.
+- Expose sanitized public activity.
+
+## Candidate endpoints
+
+These are placeholders for implementation, not an API contract:
+
+```text
+POST /rides
+POST /rides/{id}/join
+POST /rides/{id}/begin
+POST /rides/{id}/location
+GET  /rides/{id}
+POST /rides/{id}/finalize
+GET  /rides/history
+GET  /public/rides
+```
+
+## Open questions
+
+- What GPS sampling interval and accuracy/jump thresholds work in local trials?
+- What fare policy and expiry timeout make the first experiment understandable?
+- Should the first public activity feed poll, or is a push transport needed after observation?
+- Which Australian banking/payment handoff, if any, is usable; otherwise is copy-to-bank sufficient?
+- How should route and location be generalized before public display?
+- What consent, safety, legal, insurance, and privacy requirements must be addressed before real public use?
+
+## Next actions
+
+1. Implement the API/session foundation against the existing SQLite schema.
+2. Implement QR creation, single-use join, four-digit pairing, and `BEGIN RIDE`.
+3. Add location ingestion, basic filtering, timer, configurable fare, and a small route map.
+4. Add PayID capture/copy, finalization, history, and sanitized public activity.
+5. Add API health/reconnecting states and restart recovery with `INTERRUPTED`.
+6. Add focused automated tests and a two-phone moving-vehicle test checklist.
+7. Wire Pi process supervision and a dedicated HTTPS tunnel.
+8. Test the complete flow, record observations, and promote only validated core changes to `AGENTS.md`.
+
+## Change log
+
+### 2026-09-23
+
+- Created the durable agent guide and current-context handoff.
+- Confirmed the repository has no user-facing application code yet.
+- Added initial package/configuration/SQLite scaffolding.
+- Finalized the phone-first split deployment architecture in [`FINAL_ARCHITECTURE.md`](FINAL_ARCHITECTURE.md).

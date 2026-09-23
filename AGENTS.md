@@ -1,0 +1,173 @@
+# CORRIDOR Agent Guide
+
+This file is the durable, repository-wide source of truth for CORRIDOR. Agents must read it before changing the product. Keep it current when a core product behavior, architecture decision, or invariant is decided.
+
+## Product
+
+CORRIDOR is a low-friction protocol for spontaneous, same-direction rides. A passenger physically encounters a willing driver, shows a ride QR code, the driver scans it and presses **BEGIN RIDE**, the journey is metered, and the passenger finalizes the fare. CORRIDOR initially records and explains the transaction; it does not need to dispatch drivers, match users, provide navigation, or process payment.
+
+The first question is whether this interaction works in the real world. Optimize for speed, clarity, resilience, and minimal onboarding.
+
+## Non-negotiable UX
+
+The key transition is:
+
+`Passenger creates ride → shows QR → driver scans → driver presses BEGIN RIDE`
+
+The driver must be able to start as a guest through a lightweight web page. The target interaction is:
+
+`SCAN → BEGIN RIDE`
+
+Do not require an app install, account creation, password, payment setup, destination, or driver profile for the initial experiment. The passenger may carry the remaining interaction: GPS tracking, PayID entry, finalization, and history.
+
+CORRIDOR is phone-first. Design and test portrait widths around 320–430px before desktop. Use large touch targets, one-column layouts, full-width primary actions, and no hover-only or wide-screen-dependent interactions. Desktop is secondary.
+
+## QR pairing confirmation
+
+A QR scan alone is not sufficient to pair a driver with a ride because another nearby person could scan the QR. Use a two-sided handshake: the passenger initiates the ride and shows the QR; the driver scans it and receives a one-time four-digit code; the driver tells the code to the passenger; and the passenger enters it to complete pairing.
+
+The initial pairing flow is:
+
+```text
+Passenger initiates ride
+  → server creates READY ride
+  → passenger shows QR
+  → driver scans QR
+  → server creates pending driver session and code
+  → driver shows/tells the four-digit code
+  → passenger enters the code
+  → server verifies and binds the driver session
+  → driver sees BEGIN RIDE
+```
+
+This direction is intentional: the driver does not need to type while preparing to drive, and the passenger retains final authority over which scanned driver is paired. The code is a minimal proximity/pairing check, not identity authentication. It must be short-lived, attempt-limited, rate-limited, invalidated after successful pairing, and never placed in the QR URL or public response.
+
+The QR join token is single-use: it expires after five minutes initially or immediately after a successful scan, whichever comes first. The four-digit pairing code then has its own five-minute expiry. Rider QR regeneration invalidates the previous QR and any pending pairing attempt.
+
+## QR presentation
+
+Use the selected MVP presentation: a conventional black-and-white QR code with the `CORRIDOR` wordmark directly underneath. Keep the QR matrix, finder patterns, contrast, and quiet zone standard and untouched. The wordmark is the recognition cue for drivers, not part of the encoded security payload. Every ride still receives a fresh encoded join URL/token.
+
+## Authoritative ride model
+
+The server owns ride state. Phones are interfaces and telemetry sources, not the authoritative record. Refreshes, browser closure, intermittent connectivity, failed GPS samples, failed analytics, and failed public-feed updates must not destroy an active ride.
+
+Initial state machine:
+
+```text
+READY → ACTIVE → COMPLETED
+                  ↘ INTERRUPTED
+
+READY → EXPIRED   (only after an experimentally chosen timeout)
+ACTIVE → EXPIRED  (only for ordinary stale/abandoned cleanup when no recovery prompt is possible)
+```
+
+Every ride receives a new cryptographically random internal ID and an unrelated public alias such as `RIDE-X7K2M9`. Public IDs identify rides, never persistent people. Never infer a driver identity or history from public IDs.
+
+## Guest-first identity
+
+Use cryptographically random browser/session tokens, stored securely and associated server-side with rides. Attempt to recover an active/recent passenger session on the same device without requiring username/password authentication.
+
+Do not add accounts, profiles, ratings, verification, or persistent driver identity until real trial evidence justifies them.
+
+## GPS, metering, and map
+
+The browser/device supplies location. The map only visualizes it. Record the smallest useful point model:
+
+```text
+latitude, longitude, timestamp, accuracy, speed
+```
+
+While `ACTIVE`, periodically send samples to the server. Apply basic filtering: reject clearly inaccurate samples and physically impossible jumps, then accumulate distance between accepted points. Do not make sophisticated map matching a prerequisite. The ride screen is a digital meter first: status, elapsed time, distance, fare, then a small journey-evidence map.
+
+For the first physical trial, use a roughly 10-second location-sampling interval and optimize for short rides of approximately five minutes. Treat these as starting parameters to measure, not permanent product rules.
+
+The map needs no destination search, routing, ETA, turn-by-turn navigation, or route optimization. Leaflet/OpenStreetMap or an equivalent lightweight solution is sufficient for the first slice, subject to normal tile and attribution requirements.
+
+## Fare and payment semantics
+
+Keep fare policy configurable. A first implementation may expose:
+
+```text
+baseFare + distance × distanceRate + duration × timeRate
+```
+
+with a configurable minimum fare. Do not hard-wire business policy into UI or domain logic.
+
+CORRIDOR calculates a **FARE**; it does not know whether an external bank transfer completed. Never label an unverified amount as `PAID`, `REVENUE`, or equivalent.
+
+For the MVP, the passenger asks for the driver's PayID, enters it at finalization, and is given a copy-friendly payment handoff. Investigate banking deep links only as an enhancement; fallback copy actions must remain excellent. Never publish PayIDs or phone numbers.
+
+## Public activity and privacy
+
+Public activity is a simple investor/demo view, not an internal database view. Each ride must receive a fresh unrelated random public ID, so two rides cannot be linked by the identifier alone. This prevents direct ride-history linking through IDs, but is not a guarantee that observers cannot infer a relationship from timing, unusual fares, or recognizable locations/routes.
+
+For the MVP, public activity may show the fare as calculated and may show rough distance and approximate start/end areas. It must not expose session tokens, internal IDs, exact sensitive GPS history, PayIDs, phone numbers, IP addresses, device/browser identifiers, or persistent guest identifiers. Do not publish more exact route or person-identifying data merely because it could potentially be hidden later: public data may be copied or retained externally.
+
+Keep internal and public models separate. Aggregate labels must distinguish `FARES CALCULATED` from revenue.
+
+The initial public activity feed is more important than a public map. Polling is acceptable for the first prototype; use SSE or WebSocket only when the observed product need warrants it.
+
+## Failure behavior
+
+- A temporary client disconnect does not end an active ride.
+- A failed GPS sample is retried or skipped.
+- A failed map render does not stop metering.
+- A failed analytics/public-feed update is retried or ignored.
+- An abandoned active ride may expire only after a server-side timeout.
+- The server remains authoritative after refresh or browser closure.
+- A server interruption must not be represented as a normal completed ride or an ordinary fare payment.
+- The cloud-hosted frontend must distinguish page availability from CORRIDOR API availability.
+- If the API is unavailable, show a clear temporary service-outage message and disable ride creation, QR generation, pairing, BEGIN RIDE, location submission, and finalization actions that require the server.
+- An active rider page may remain visible with its last known state, but must show that it is reconnecting and must not present stale readings as live.
+- A driver who scans a QR while the API is unavailable must see the same service-outage explanation rather than a misleading pairing screen.
+
+## Recovery after server interruption
+
+The first prototype does not require a redundant server or automatic failover. A Pi power loss or process crash is handled as restart recovery:
+
+- Persist completed rides and accepted points before acknowledging writes.
+- On startup, reload the database rather than relying on process memory.
+- Inspect rides left in `ACTIVE` and use their last activity/location timestamp to determine whether recovery is possible.
+- If recovery is possible, ask the rider whether the ride is still happening. If confirmed, resume metering; if declined, end the ride as `INTERRUPTED`.
+- If the rider does not respond within the recovery window, end the ride as `INTERRUPTED`.
+- Do not blindly resume an old meter and do not mark an interrupted ride as normally completed.
+- Preserve completed rides and their records.
+- Let clients reconcile on their next request and show a clear system-interruption explanation when applicable.
+
+An `INTERRUPTED` ride preserves the last known measurements for context, but unknown/untrusted fields must be labelled clearly. It must not be presented as `PAID`, normal `COMPLETED`, or verified final fare. This is different from a database backup. A backup would be a second copy protecting against microSD corruption, accidental deletion, or unrecoverable filesystem damage. A second copy is intentionally deferred for the first experiment.
+
+## Smallest coherent vertical slice
+
+Build and test this path on two real phones in a moving vehicle:
+
+```text
+QR → Begin → GPS / timer / map / fare → PayID → Finalize → history / public activity
+```
+
+Avoid premature work on dispatch, matching, navigation, native apps, wallets, cryptocurrency, surge pricing, social features, elaborate analytics, sophisticated authentication, or complex map matching.
+
+## Initial hosting posture
+
+The first controlled prototype uses a split availability model: the frontend/page shell may be hosted in the cloud (for example, Vercel), while the authoritative Node.js API and SQLite database run on the always-on Raspberry Pi through HTTPS tunnel access. The cloud page may remain reachable while the Pi API is down. Keep deployment-specific limits out of application logic.
+
+The application must use short HTTP requests for GPS, status, pairing, begin, and finalize operations. Do not hold one server request open for the duration of a ride. Durable ride state remains on disk/database, not process memory.
+
+## Core domain shape
+
+Conceptual entities are:
+
+- `Ride`: internal ID, public ID, status, pairing status, timestamps, distance, duration, fare, PayID, rider/driver guest-session references, last activity/location timestamps, recovery/interruption timestamps, and expiry/interruption reason where relevant.
+- `RidePoint`: ride reference, latitude, longitude, accuracy, speed, recorded time.
+- `GuestSession`: token hash, role, creation time, last-seen time.
+- `FarePolicy`: base fare, per-distance rate, per-time rate, minimum fare.
+- Pairing secrets: store only a hash of the one-time code, with expiry and failed-attempt count; never persist or publish the raw code as ride data.
+- Runtime heartbeat: a small persisted server heartbeat used during restart recovery.
+
+Candidate API boundaries include ride creation, QR join, pairing-code verification, begin, location ingestion, ride retrieval, finalize, history, and sanitized public rides. Names and transport may change, but the server-owned state and separation of public/private data must not.
+
+## Documentation and decision hygiene
+
+`CURRENT_CONTEXT.md` contains the active implementation state, next work, trial observations, and unresolved questions. It may be edited frequently. When an item becomes a core product or architecture decision, update both this file and `CURRENT_CONTEXT.md`; put the stable rule here and the rationale/status in the context file.
+
+When implementing, prefer the smallest reversible change that tests the hypothesis. Record meaningful decisions and observed behavior rather than speculative features.
