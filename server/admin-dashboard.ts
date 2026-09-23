@@ -58,7 +58,7 @@ export function adminDashboard(db: Db, now = new Date()) {
   const active = reports.filter((ride) => ride.status === "ACTIVE");
   const todayStart = new Date(now);
   todayStart.setUTCHours(0, 0, 0, 0);
-  const today = reports.filter((ride) => new Date(ride.createdAt).getTime() >= todayStart.getTime());
+  const completedToday = reports.filter((ride) => ride.status === "COMPLETED" && ride.completedAt != null && new Date(ride.completedAt).getTime() >= todayStart.getTime());
   const feedback = db.prepare(
     `SELECT f.id, r.public_id AS publicId, f.message, f.created_at AS createdAt, f.status
      FROM incident_feedback f JOIN rides r ON r.id = f.ride_id
@@ -68,9 +68,9 @@ export function adminDashboard(db: Db, now = new Date()) {
     summary: {
       activeNow: active.length,
       readyNow: reports.filter((ride) => ride.status === "READY").length,
-      ridesToday: today.length,
-      distanceTodayMeters: today.reduce((total, ride) => total + ride.distanceMeters, 0),
-      faresCalculatedTodayCents: today.reduce((total, ride) => total + (ride.fareCents ?? 0), 0),
+      completedToday: completedToday.length,
+      distanceTodayMeters: completedToday.reduce((total, ride) => total + ride.distanceMeters, 0),
+      faresCalculatedTodayCents: completedToday.reduce((total, ride) => total + (ride.fareCents ?? 0), 0),
     },
     activeRides: active,
     reports,

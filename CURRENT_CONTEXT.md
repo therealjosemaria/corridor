@@ -28,6 +28,7 @@ This file is the working handoff for the current development cycle. It contains 
 - Feedback implementation decision: optional driver interruption messages are stored as plain text in SQLite, associated only with the interrupted ride, and displayed in the private admin dashboard. They are parameterized and limited to 300 characters; no email address, PayID, IP, or device identifier is collected. Existing ride metrics and GPS records are not duplicated in feedback.
 - Navigation decision: the shared app shell now uses a Felizmente-inspired global menu. Desktop shows Home, Activity, How it works, and Admin login in the top header; mobile uses a three-line hamburger that opens a sliding side drawer with large buttons. The home page no longer repeats auxiliary navigation at the bottom; its main content retains the primary BEGIN RIDE action.
 - Page hierarchy decision: Home is intentionally the exception without a blue eyebrow. Other main tabs use a blue menu-aligned eyebrow followed by a distinct black heading. Admin login presents blank username and password fields; the username is never prefilled in the UI.
+- Admin reporting decision: the dashboard's daily ride count is limited to rides completed today using `completed_at`. Its ride reports can be filtered across every ride status and sorted by created date, newest first by default.
 
 ## Frontend reference inspected
 

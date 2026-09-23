@@ -126,6 +126,8 @@ The admin login screen includes blank username and password fields. Do not prefi
 
 The private dashboard may show running trips, recent ride reports, calculated fares, distance, duration, pairing state, GPS-point counts, and interruption information. It must not publish the dashboard data through unauthenticated endpoints.
 
+The dashboard's daily ride metric means rides completed today, based on `completed_at`; it must not count rides merely created today. Private ride reports include every ride status (`READY`, `ACTIVE`, `COMPLETED`, `INTERRUPTED`, and `EXPIRED`) and support status filtering plus ascending or descending date ordering, newest first by default.
+
 Optional driver failure feedback is stored in a private `incident_feedback` table and shown in the admin dashboard. It is plain text only, parameterized, limited to 300 characters, and has no email field. Do not expose it publicly or store unnecessary device, IP, PayID, or identity data. The driver remains anonymous to the product while the feedback is associated with the interrupted ride for operational investigation. Ride metrics, GPS points, and state details remain in their existing records and are not copied into the message.
 
 ## Failure behavior
