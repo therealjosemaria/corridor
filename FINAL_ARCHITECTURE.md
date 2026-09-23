@@ -32,7 +32,7 @@ The driver never needs an account, app installation, destination, payment setup,
 | Concern | Choice | Boundary |
 |---|---|---|
 | Frontend | Next.js App Router 16.1.0, React 19.2.3, TypeScript | Cloud page shell and mobile UI |
-| Styling | Tailwind CSS 4.x, using the `sydremoapp` visual language | Phone-first presentation |
+| Styling | Tailwind CSS 4.x, using the `sydremoapp` and Opcient structural conventions | Phone-first presentation |
 | Map | Leaflet 1.9.4 + React-Leaflet 5.0.0 | Client-only journey evidence map |
 | QR generation | `qrcode` 1.5.4 | Server creates payload; client displays generated image |
 | API runtime | Node.js 22.22.0 | Raspberry Pi authoritative service |
@@ -41,7 +41,7 @@ The driver never needs an account, app installation, destination, payment setup,
 | Access | HTTPS tunnel from public frontend to Pi API | Cloud page can be live while Pi is unavailable |
 | Live updates | HTTP polling | Simpler first experiment; no long-lived request |
 | Process supervision | Existing Pi service tooling/systemd/pm2 choice | Restart API and run recovery on startup |
-| Repository | GitHub, after review and explicit repository creation | Source control and handoff |
+| Repository | Private GitHub repository `therealjosemaria/corridor` | Source control and handoff |
 
 `better-sqlite3` is the Node.js binding used to access SQLite. SQLite remains the database. It is selected because it gives synchronous, transactional, direct SQL access with minimal moving parts on one Pi-owned Node process. The application does not need an ORM.
 
@@ -136,7 +136,7 @@ corridor/
     └── location-filter.test.ts
 ```
 
-The current repository already contains the initial package and SQLite schema scaffolding. The UI, API service, tests, and process runner remain to be implemented.
+The current repository already contains the initial package and SQLite schema scaffolding. The UI, API service, tests, and process runner remain to be implemented. The repository is private on GitHub and the local `main` branch tracks `origin/main`.
 
 ## 5. Phone-first UX contract
 
@@ -420,4 +420,3 @@ The MVP is ready for the first controlled trial when:
 ## 13. Explicit non-goals
 
 The first release is not a ride-hailing marketplace, driver-dispatch system, navigation app, payment processor, social network, reputation system, identity provider, or fault-tolerant production network. It is a measurable protocol experiment for spontaneous same-direction rides.
-

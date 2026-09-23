@@ -31,6 +31,16 @@ The reference frontend is `/home/jmos0905/central-hub/dave-workspace/sydremoapp`
 - Layout style is deliberately restrained: centered max-width containers, white surfaces, light neutral borders, compact typography, and mobile-first spacing.
 - CORRIDOR should reuse these conventions, but active ride and driver-join screens should use a focused app shell without unnecessary marketing navigation or footer content.
 
+## Additional GitHub reference inspected
+
+The public Opcient project was inspected from [github.com/Opcient/opcient-website](https://github.com/Opcient/opcient-website).
+
+- It confirms the same stable baseline: Next.js `16.1.0`, React `19.2.3`, Tailwind CSS 4, TypeScript, and App Router.
+- Its flat ESLint setup imports `eslint-config-next/core-web-vitals` and `eslint-config-next/typescript` directly; CORRIDOR now follows this pattern.
+- Its `prettier.config.mjs`, metadata setup, `app/` route layout, and simple `Header`/`Footer` components are useful structural references.
+- Its public website shell is appropriate for informational pages, but CORRIDOR's rider, driver, and active-meter pages must remain focused, phone-first application screens.
+- It is a reference only; CORRIDOR does not copy Opcient branding, content, or business logic.
+
 ## Final architecture (pending implementation)
 
 This is the implementation blueprint. It is intentionally small and remains reversible where trial evidence may change product behavior.
