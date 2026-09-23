@@ -1,0 +1,22 @@
+[Unit]
+Description=CORRIDOR phone web trial frontend
+After=network-online.target corridor-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=jmos0905
+WorkingDirectory=/home/jmos0905/corridor
+EnvironmentFile=/home/jmos0905/corridor/.env
+Environment=PORT=3000
+ExecStart=/usr/bin/npm run start -- -H 0.0.0.0 -p 3000
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

@@ -4,7 +4,7 @@ This file is the working handoff for the current development cycle. It contains 
 
 ## Snapshot
 
-- Repository status: recovery and Pi API service installed; dedicated tunnel and physical trial remain.
+- Repository status: recovery and Pi API/web trial services installed; dedicated tunnel and physical trial remain.
 - GitHub access: private repository `therealjosemaria/corridor` exists; local `main` tracks `origin/main`.
 - Product stage: implementation handoff / pre-trial vertical slice.
 - Current objective: build and verify the smallest working `QR → Begin → GPS/timer/map/fare → PayID → Finalize → history/public activity` flow.
@@ -126,7 +126,7 @@ The concrete technology versions and repository layout are recorded in [`FINAL_A
 
 ### Current status
 
-The product structure is sufficiently defined to continue implementation. Phase 2 provides guest sessions and pairing; Phase 3 provides server-filtered GPS, distance, fare, active meter, and map; Phase 4 provides external PayID capture, normal completion, rider history, and sanitized public activity; Phase 5 provides persisted heartbeat recovery, rider resume/interrupt decisions, timeout interruption, and explicit UI states. Deployment instructions, a systemd unit, environment template, and health check are now in `deploy/`. The CORRIDOR API service is enabled on the Pi and healthy on port 5050; the next step is a dedicated tunnel, followed by the physical trial.
+The product structure is sufficiently defined to continue implementation. Phase 2 provides guest sessions and pairing; Phase 3 provides server-filtered GPS, distance, fare, active meter, and map; Phase 4 provides external PayID capture, normal completion, rider history, and sanitized public activity; Phase 5 provides persisted heartbeat recovery, rider resume/interrupt decisions, timeout interruption, and explicit UI states. Deployment instructions, API/web systemd units, environment template, and health check are now in `deploy/`. The CORRIDOR API is healthy on port 5050 and the optional LAN frontend is healthy on port 3000; the next step is a dedicated tunnel, followed by the physical trial.
 
 ## QR branding direction (proposed)
 
@@ -323,3 +323,4 @@ GET  /public/rides
 - Added [TRIAL_CHECKLIST.md](TRIAL_CHECKLIST.md) for the first two-phone physical experiment.
 - Added automatic same-device active/ready ride recovery from the home screen and persisted the QR in local storage.
 - Installed and enabled the Pi API service on dedicated port 5050; verified localhost/LAN health and rebuilt the frontend with the LAN API origin.
+- Installed and enabled the optional Pi frontend trial service on port 3000; verified the LAN page and API are both reachable.

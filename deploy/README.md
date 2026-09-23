@@ -26,6 +26,17 @@ sudo systemctl status corridor-api
 
 The service restarts the API process after a crash. The application startup path reloads SQLite, records a heartbeat, prompts active rides for rider confirmation, and transitions unanswered recovery prompts to `INTERRUPTED`.
 
+For a same-LAN phone trial, the built frontend can also run as a Pi service:
+
+```bash
+sudo cp deploy/corridor-web.service /etc/systemd/system/corridor-web.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now corridor-web
+sudo systemctl status corridor-web
+```
+
+Then open `http://192.168.1.50:3000` on both phones connected to the same LAN. This local web service is only a trial convenience; the planned public frontend remains cloud-hosted.
+
 ## Tunnel
 
 The existing local launcher points at port `5000` for another local application. CORRIDOR uses the dedicated port `5050` in the current Pi trial configuration. Use a dedicated CORRIDOR Cloudflare Tunnel configuration for real testing; the existing Codex/Tailscale access tunnel is not the CORRIDOR deployment.
