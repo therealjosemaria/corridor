@@ -21,8 +21,8 @@ Rider opens CORRIDOR
   → Rider phone sends GPS samples about every 10 seconds
   → Server calculates time, distance, and configurable fare
   → Small Leaflet map shows journey evidence
-  → Rider enters PayID and finalizes
-  → History and sanitized public activity update
+  → Rider optionally records PayID, cash, another method, or no method and finalizes
+  → Rider history, private driver completed trips, and sanitized public activity update
 ```
 
 The driver never needs an account, app installation, destination, payment setup, or separate home-page button.
@@ -96,6 +96,7 @@ corridor/
 │   ├── help/page.tsx
 │   ├── ride/[publicId]/page.tsx
 │   ├── join/[publicId]/page.tsx
+│   ├── driver/trips/page.tsx
 │   ├── activity/page.tsx
 │   └── history/page.tsx
 ├── components/
@@ -160,6 +161,7 @@ Design and test portrait widths around 320–430px first. Desktop is secondary.
 | `/help` | Short explanation of what CORRIDOR is and how QR pairing works |
 | `/ride/[publicId]` | Rider QR, pairing entry, meter, map, PayID, finalization, recovery |
 | `/join/[publicId]` | Driver QR landing, pairing code display, `BEGIN RIDE` |
+| `/driver/trips` | Driver guest-session completed-trip history after rider finalization |
 | `/activity` | Sanitized investor/demo activity |
 | `/history` | Rider guest-session history |
 
@@ -252,8 +254,9 @@ All requests use JSON over HTTPS. Responses are participant-scoped. Every mutati
 | `POST` | `/api/rides/:publicId/regenerate-qr` | Rider session | Invalidates old pairing and issues new QR |
 | `POST` | `/api/rides/:publicId/begin` | Paired driver session | `READY → ACTIVE` |
 | `POST` | `/api/rides/:publicId/location` | Rider session | Filters and persists one GPS point |
-| `POST` | `/api/rides/:publicId/finalize` | Rider session | Stores PayID privately; `ACTIVE → COMPLETED` |
+| `POST` | `/api/rides/:publicId/finalize` | Rider session | Optionally stores PayID and settlement preference; `ACTIVE → COMPLETED` |
 | `GET` | `/api/rides/history` | Rider session | Rider's recent rides only |
+| `GET` | `/api/rides/driver-history` | Driver session | Driver's completed trips only |
 | `GET` | `/api/public/rides` | Anyone | Sanitized activity only |
 
 ### Authorization matrix
@@ -268,7 +271,8 @@ All requests use JSON over HTTPS. Responses are participant-scoped. Every mutati
 | Begin ride | No | Yes | No |
 | Send location | Yes | No | No |
 | Finalize | Yes | No | No |
-| View history | Yes | No | No |
+| View rider history | Yes | No | No |
+| View driver completed trips | No | Yes | No |
 | View activity | No | No | Sanitized only |
 
 ## 8. Data and privacy boundary

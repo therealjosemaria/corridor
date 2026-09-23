@@ -48,9 +48,10 @@ test("finalizes a ride once, calculates fare, and keeps PayID private to the rid
       accuracyMeters: 5,
       recordedAt: new Date().toISOString(),
     });
-    const completed = finalizeRide(h.db, ride.publicId, ride.rider, "0412 345 678", new Date(Date.now() + 5 * 60 * 1000));
+    const completed = finalizeRide(h.db, ride.publicId, ride.rider, "0412 345 678", "PAYID", new Date(Date.now() + 5 * 60 * 1000));
     assert.equal(completed.status, "COMPLETED");
     assert.equal(completed.driverPayId, "0412 345 678");
+    assert.equal(completed.settlementMethod, "PAYID");
     assert.ok(completed.fareCents != null);
     assert.ok(completed.durationSeconds >= 0);
     assert.equal(getRide(h.db, ride.publicId, ride.driver).driverPayId, null);
@@ -58,6 +59,19 @@ test("finalizes a ride once, calculates fare, and keeps PayID private to the rid
     const repeated = finalizeRide(h.db, ride.publicId, ride.rider, "0412 345 678");
     assert.equal(repeated.status, "COMPLETED");
     assert.equal(repeated.driverPayId, "0412 345 678");
+  } finally {
+    h.close();
+  }
+});
+
+test("finalizes a cash ride without requiring a PayID", () => {
+  const h = harness();
+  try {
+    const ride = activeRide(h);
+    const completed = finalizeRide(h.db, ride.publicId, ride.rider, "", "CASH");
+    assert.equal(completed.status, "COMPLETED");
+    assert.equal(completed.driverPayId, null);
+    assert.equal(completed.settlementMethod, "CASH");
   } finally {
     h.close();
   }
@@ -87,4 +101,3 @@ test("public activity exposes sanitized demo fields, not PayID or exact route po
     h.close();
   }
 });
-

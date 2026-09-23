@@ -10,6 +10,7 @@ export type Role = "RIDER" | "DRIVER";
 export type RideStatus = "READY" | "ACTIVE" | "COMPLETED" | "INTERRUPTED" | "EXPIRED";
 export type PairingStatus = "UNPAIRED" | "PENDING" | "PAIRED" | "EXPIRED" | "INVALIDATED";
 export type PairingAttemptStatus = "ISSUED" | "PENDING_CODE" | "PAIRED" | "EXPIRED" | "INVALIDATED";
+export type SettlementMethod = "PAYID" | "CASH" | "OTHER" | "NOT_RECORDED";
 
 export type Session = {
   id: string;
@@ -27,6 +28,7 @@ export type RideView = {
   durationSeconds: number;
   fareCents: number | null;
   driverPayId: string | null;
+  settlementMethod: SettlementMethod;
   recoveryRequired: boolean;
   interruptionReason: string | null;
   feedbackSubmitted: boolean;
@@ -106,6 +108,10 @@ function expiry(value: string | null | undefined, now = new Date()) {
 function initializeSchema(db: Db) {
   const schema = readFileSync(path.join(process.cwd(), "server", "schema.sql"), "utf8");
   db.exec(schema);
+  const rideColumns = db.prepare("PRAGMA table_info(rides)").all() as Array<{ name: string }>;
+  if (!rideColumns.some((column) => column.name === "settlement_method")) {
+    db.exec("ALTER TABLE rides ADD COLUMN settlement_method TEXT NOT NULL DEFAULT 'NOT_RECORDED'");
+  }
 }
 
 export function sessionCookie(token: string, secure = process.env.NODE_ENV === "production", crossSite = false) {
@@ -163,6 +169,7 @@ type RideRow = {
   distance_meters: number;
   fare_cents: number | null;
   driver_pay_id: string | null;
+  settlement_method: SettlementMethod | null;
   duration_seconds: number | null;
   recovery_prompted_at: string | null;
   resumed_at: string | null;
@@ -211,6 +218,7 @@ function viewForRow(db: Db, row: RideRow, rider: boolean, now = new Date()): Rid
     durationSeconds,
     fareCents,
     driverPayId: rider ? row.driver_pay_id : null,
+    settlementMethod: row.settlement_method ?? "NOT_RECORDED",
     recoveryRequired: row.status === "ACTIVE" && row.recovery_prompted_at != null && row.resumed_at == null,
     interruptionReason: row.interruption_reason,
     feedbackSubmitted: !rider && Boolean(feedback),
@@ -381,10 +389,11 @@ export function driverActiveRide(db: Db, driver: Session) {
   ).get(driver.id, driver.id) as { publicId: string; status: "READY" | "ACTIVE" } | undefined ?? null;
 }
 
-export function finalizeRide(db: Db, publicIdValue: string, rider: Session, driverPayId: string, now = new Date()) {
+export function finalizeRide(db: Db, publicIdValue: string, rider: Session, driverPayId = "", settlementMethod: SettlementMethod = "NOT_RECORDED", now = new Date()) {
   if (rider.role !== "RIDER") throw new Error("RIDER_SESSION_REQUIRED");
   const payId = driverPayId.trim();
-  if (!payId || payId.length > 100 || /[\u0000-\u001f\u007f]/.test(payId)) throw new Error("PAY_ID_INVALID");
+  if (payId && (payId.length > 100 || /[\u0000-\u001f\u007f]/.test(payId))) throw new Error("PAY_ID_INVALID");
+  if (!(["PAYID", "CASH", "OTHER", "NOT_RECORDED"] as const).includes(settlementMethod)) throw new Error("SETTLEMENT_METHOD_INVALID");
   const row = rideRow(db, publicIdValue);
   if (!row || row.rider_session_id !== rider.id) throw new Error("RIDE_ACCESS_DENIED");
   if (row.status === "COMPLETED") return viewForRow(db, row, true, now);
@@ -395,9 +404,9 @@ export function finalizeRide(db: Db, publicIdValue: string, rider: Session, driv
   const durationSeconds = Math.max(0, Math.floor((now.getTime() - new Date(row.started_at).getTime()) / 1000));
   const fareCents = calculateFare(farePolicy(db, (db.prepare("SELECT fare_policy_id FROM rides WHERE id = ?").get(row.id) as { fare_policy_id: string }).fare_policy_id), row.distance_meters, durationSeconds);
   const result = db.prepare(
-    `UPDATE rides SET status = 'COMPLETED', completed_at = ?, duration_seconds = ?, fare_cents = ?, driver_pay_id = ?, last_activity_at = ?
+    `UPDATE rides SET status = 'COMPLETED', completed_at = ?, duration_seconds = ?, fare_cents = ?, driver_pay_id = ?, settlement_method = ?, last_activity_at = ?
      WHERE id = ? AND rider_session_id = ? AND status = 'ACTIVE'`
-  ).run(nowValue, durationSeconds, fareCents, payId, nowValue, row.id, rider.id);
+  ).run(nowValue, durationSeconds, fareCents, payId || null, settlementMethod, nowValue, row.id, rider.id);
   if (result.changes !== 1) throw new Error("RIDE_FINALIZE_CONFLICT");
   const completed = rideRow(db, publicIdValue);
   if (!completed) throw new Error("RIDE_NOT_FOUND");
@@ -408,6 +417,14 @@ export function riderHistory(db: Db, rider: Session) {
   if (rider.role !== "RIDER") throw new Error("RIDER_SESSION_REQUIRED");
   const rows = db.prepare("SELECT * FROM rides WHERE rider_session_id = ? ORDER BY created_at DESC LIMIT 50").all(rider.id) as RideRow[];
   return rows.map((row) => viewForRow(db, row, true));
+}
+
+export function driverHistory(db: Db, driver: Session) {
+  if (driver.role !== "DRIVER") throw new Error("DRIVER_SESSION_REQUIRED");
+  const rows = db.prepare(
+    "SELECT * FROM rides WHERE driver_session_id = ? AND status = 'COMPLETED' ORDER BY completed_at DESC LIMIT 50"
+  ).all(driver.id) as RideRow[];
+  return rows.map((row) => viewForRow(db, row, false));
 }
 
 export function initializeCoreSchema(db: Db) {

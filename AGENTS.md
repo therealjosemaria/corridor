@@ -20,7 +20,7 @@ The driver must be able to start as a guest through a lightweight web page. The 
 
 Do not require an app install, account creation, password, payment setup, destination, or driver profile for the initial experiment. The passenger may carry the remaining interaction: GPS tracking, PayID entry, finalization, and history.
 
-After pairing, the driver screen shows the current calculated fare, distance, and elapsed time. The driver session is held in an HttpOnly browser cookie so a refresh or revisit can recover the assigned READY/ACTIVE ride; the cookie identifies the guest session, while the server remains authoritative for the ride.
+After pairing, the driver screen shows the current calculated fare, distance, elapsed time, and the same journey-evidence map as the rider. The one-time pairing code and its “tell the rider” instruction disappear immediately after pairing; ordinary reconnect/recovery status is handled separately by server-state polling. The meter ticks elapsed time locally once per second between server reads, while server state remains authoritative. The driver session is held in an HttpOnly browser cookie so a refresh or revisit can recover the assigned READY/ACTIVE ride; the cookie identifies the guest session, while the server remains authoritative for the ride.
 
 CORRIDOR is phone-first. Design and test portrait widths around 320–430px before desktop. Use large touch targets, one-column layouts, full-width primary actions, and no hover-only or wide-screen-dependent interactions. Desktop is secondary.
 
@@ -106,7 +106,7 @@ with a configurable minimum fare. Do not hard-wire business policy into UI or do
 
 CORRIDOR calculates a **FARE**; it does not know whether an external bank transfer completed. Never label an unverified amount as `PAID`, `REVENUE`, or equivalent.
 
-For the MVP, the passenger asks for the driver's PayID, enters it at finalization, and is given a copy-friendly payment handoff. Investigate banking deep links only as an enhancement; fallback copy actions must remain excellent. Never publish PayIDs or phone numbers.
+At finalization, the rider may select `PayID`, `Cash`, `Other`, or leave the settlement method unrecorded. PayID is optional; when supplied, it is kept privately with the ride and the completed screen provides individually copyable PayID, fare, description, and ride-reference values for the banking app. The selected settlement method is only a recorded handoff preference: it never means payment was verified. Investigate banking deep links only as an enhancement; fallback copy actions must remain excellent. Never publish PayIDs or phone numbers.
 
 ## Public activity and privacy
 

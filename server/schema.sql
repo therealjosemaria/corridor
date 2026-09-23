@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS rides (
   duration_seconds INTEGER,
   fare_cents INTEGER,
   driver_pay_id TEXT,
+  settlement_method TEXT NOT NULL DEFAULT 'NOT_RECORDED' CHECK (settlement_method IN ('PAYID', 'CASH', 'OTHER', 'NOT_RECORDED')),
   expiry_reason TEXT CHECK (expiry_reason IS NULL OR expiry_reason IN ('READY_TIMEOUT', 'PAIRING_TIMEOUT', 'ABANDONED', 'SERVER_INTERRUPTION', 'UNKNOWN')),
   interruption_reason TEXT CHECK (interruption_reason IS NULL OR interruption_reason IN ('SERVER_FAILURE', 'RIDER_DECLINED_RESUME', 'RIDER_RESUME_TIMEOUT', 'UNKNOWN'))
 );

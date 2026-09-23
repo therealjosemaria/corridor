@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import CorridorShell from "@/components/corridor-shell";
 import RideQr from "@/components/ride-qr";
+import { useLiveDuration } from "@/components/use-live-duration";
 import { ApiError, corridorApi } from "@/lib/api-client";
 
 const RideMap = dynamic(() => import("@/components/ride-map"), {
@@ -11,19 +12,30 @@ const RideMap = dynamic(() => import("@/components/ride-map"), {
   loading: () => <div className="h-52 animate-pulse rounded-2xl bg-slate-100" />,
 });
 
+type SettlementMethod = "PAYID" | "CASH" | "OTHER" | "NOT_RECORDED";
 type Ride = {
   publicId: string;
   status: "READY" | "ACTIVE" | "COMPLETED" | "INTERRUPTED" | "EXPIRED";
   pairingStatus: "UNPAIRED" | "PENDING" | "PAIRED" | "EXPIRED" | "INVALIDATED";
   qrUrl: string | null;
   riderCanRegenerateQr: boolean;
+  startedAt: string | null;
   durationSeconds: number;
   distanceMeters: number;
   fareCents: number | null;
   driverPayId: string | null;
+  settlementMethod: SettlementMethod;
   points: Array<{ latitude: number; longitude: number; accuracyMeters: number | null; speedMps: number | null; recordedAt: string }>;
   recoveryRequired: boolean;
   interruptionReason: string | null;
+};
+
+const SERVICE_UNAVAILABLE = "Connection interrupted. Reconnecting…";
+const settlementLabels: Record<SettlementMethod, string> = {
+  PAYID: "PayID",
+  CASH: "Cash",
+  OTHER: "Other method",
+  NOT_RECORDED: "No method recorded",
 };
 
 export default function RiderRideClient({ publicId }: { publicId: string }) {
@@ -34,6 +46,8 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [payId, setPayId] = useState("");
+  const [settlementMethod, setSettlementMethod] = useState<SettlementMethod>("NOT_RECORDED");
+  const displayDuration = useLiveDuration(ride?.startedAt ?? null, ride?.durationSeconds ?? 0, ride?.status === "ACTIVE" && !ride.recoveryRequired);
 
   const refresh = useCallback(async () => {
     try {
@@ -41,7 +55,7 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
       setRide(result.ride);
       setError(null);
     } catch (reason) {
-      setError(reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE" ? "Connection interrupted. Reconnecting…" : "This ride is not available.");
+      setError(reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE" ? SERVICE_UNAVAILABLE : "This ride is not available.");
     }
   }, [publicId]);
 
@@ -88,16 +102,6 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
     };
   }, [publicId, refresh, ride?.recoveryRequired, ride?.status]);
 
-  function formatDuration(seconds: number) {
-    const minutes = Math.floor(seconds / 60).toString().padStart(2, "0");
-    const remainder = (seconds % 60).toString().padStart(2, "0");
-    return `${minutes}:${remainder}`;
-  }
-
-  function formatFare(cents: number | null) {
-    return cents == null ? "—" : `A$${(cents / 100).toFixed(2)}`;
-  }
-
   async function pair() {
     setBusy(true);
     setMessage(null);
@@ -132,20 +136,26 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
     setBusy(true);
     setError(null);
     try {
-      await corridorApi(`/api/rides/${encodeURIComponent(publicId)}/finalize`, { method: "POST", body: JSON.stringify({ driverPayId: payId }) });
-      setMessage("Ride recorded. Please confirm the recipient in your banking app.");
+      await corridorApi(`/api/rides/${encodeURIComponent(publicId)}/finalize`, {
+        method: "POST",
+        body: JSON.stringify({ driverPayId: payId, settlementMethod }),
+      });
+      setMessage("Ride recorded. CORRIDOR does not verify payment made outside the app.");
       await refresh();
     } catch (reason) {
-      setError(reason instanceof ApiError && reason.code === "PAY_ID_INVALID" ? "Enter the driver's PayID before finalizing." : "We could not finalize the ride.");
+      setError(reason instanceof ApiError && reason.code === "PAY_ID_INVALID" ? "The PayID is not valid." : "We could not finalize the ride.");
     } finally {
       setBusy(false);
     }
   }
 
-  async function copyPayId() {
-    if (!ride?.driverPayId) return;
-    await navigator.clipboard.writeText(ride.driverPayId);
-    setMessage("PayID copied. Confirm the recipient in your banking app.");
+  async function copyText(value: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setMessage(`${label} copied.`);
+    } catch {
+      setError("Copy is unavailable in this browser. Select the value and copy it manually.");
+    }
   }
 
   async function resume() {
@@ -173,30 +183,56 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
     }
   }
 
+  const header = riderHeader(ride);
+  const completedReference = `CORRIDOR ${publicId}`;
+
   return (
     <CorridorShell>
       <p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Rider</p>
-      <h1 className="mt-3 text-3xl font-semibold tracking-tight">Show your QR</h1>
-      <p className="mt-3 text-sm leading-6 text-slate-600">Ask a driver going your way, then show them this code.</p>
+      <h1 className="mt-3 text-3xl font-semibold tracking-tight">{header.title}</h1>
+      {header.description ? <p className="mt-3 text-sm leading-6 text-slate-600">{header.description}</p> : null}
+
       {qr && ride?.status === "READY" && ride.pairingStatus === "UNPAIRED" ? <div className="mt-6"><RideQr value={qr} /></div> : null}
-      {ride?.pairingStatus === "PENDING" ? (
-        <section className="mt-6 rounded-2xl bg-slate-100 p-5">
-          <h2 className="text-lg font-semibold">Enter the driver code</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-600">The driver should tell you the four-digit code shown on their phone.</p>
-          <input className="mt-4 h-14 w-full rounded-xl border border-slate-300 px-4 text-center text-2xl tracking-[0.5em]" inputMode="numeric" maxLength={4} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 4))} aria-label="Four-digit driver code" />
-          <button className="mt-4 min-h-14 w-full rounded-xl bg-slate-950 px-5 font-semibold text-white disabled:opacity-50" disabled={busy || code.length !== 4} onClick={pair}>CONFIRM PAIRING</button>
-        </section>
-      ) : null}
-      {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <p className="mt-6 rounded-xl bg-emerald-50 p-4 text-sm font-medium text-emerald-800">Driver paired. Waiting for them to begin.</p> : null}
+      {ride?.pairingStatus === "PENDING" ? <section className="mt-6 rounded-2xl bg-slate-100 p-5"><h2 className="text-lg font-semibold">Enter the driver code</h2><p className="mt-2 text-sm leading-6 text-slate-600">The driver should tell you the four-digit code shown on their phone.</p><input className="mt-4 h-14 w-full rounded-xl border border-slate-300 px-4 text-center text-2xl tracking-[0.5em]" inputMode="numeric" maxLength={4} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 4))} aria-label="Four-digit driver code" /><button className="mt-4 min-h-14 w-full rounded-xl bg-slate-950 px-5 font-semibold text-white disabled:opacity-50" disabled={busy || code.length !== 4} onClick={pair}>CONFIRM PAIRING</button></section> : null}
+      {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <p className="mt-6 rounded-xl bg-emerald-50 p-4 text-sm font-medium text-emerald-800">Driver paired. They can now begin the ride.</p> : null}
       {ride?.recoveryRequired ? <section className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-amber-800">Connection interrupted</p><p className="mt-3 text-sm leading-6 text-amber-900">The server restarted while this ride was active. Is the ride still happening?</p><div className="mt-4 grid grid-cols-2 gap-3"><button className="min-h-12 rounded-xl bg-slate-950 px-3 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} onClick={resume}>RESUME RIDE</button><button className="min-h-12 rounded-xl border border-amber-700 px-3 text-sm font-semibold text-amber-900 disabled:opacity-50" disabled={busy} onClick={interrupt}>END AS INTERRUPTED</button></div></section> : null}
-      {ride?.status === "ACTIVE" ? <section className="mt-6"><div className="rounded-2xl border border-slate-200 bg-slate-950 p-5 text-white"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-300">{ride.recoveryRequired ? "Last known reading" : "Ride in progress"}</p><div className="mt-5 grid grid-cols-3 gap-3 text-center"><div><p className="text-2xl font-semibold tabular-nums">{formatDuration(ride.durationSeconds)}</p><p className="mt-1 text-xs text-slate-400">time</p></div><div><p className="text-2xl font-semibold tabular-nums">{(ride.distanceMeters / 1000).toFixed(2)}</p><p className="mt-1 text-xs text-slate-400">km</p></div><div><p className="text-2xl font-semibold tabular-nums">{formatFare(ride.fareCents)}</p><p className="mt-1 text-xs text-slate-400">fare</p></div></div></div><div className="mt-4"><RideMap points={ride.points} /></div></section> : null}
-      {ride?.status === "ACTIVE" && !ride.recoveryRequired ? <section className="mt-5 rounded-2xl border border-slate-200 p-5"><h2 className="text-lg font-semibold">When you get off</h2><p className="mt-2 text-sm leading-6 text-slate-600">Ask for the driver&apos;s PayID. CORRIDOR calculates the fare; payment happens separately in your banking app.</p><input className="mt-4 h-14 w-full rounded-xl border border-slate-300 px-4" inputMode="tel" autoComplete="off" placeholder="Driver PayID" value={payId} onChange={(event) => setPayId(event.target.value)} /><button className="mt-4 min-h-14 w-full rounded-xl bg-blue-700 px-5 font-semibold text-white disabled:opacity-50" disabled={busy || !payId.trim()} onClick={finalize}>{busy ? "Finalizing…" : "FINALIZE RIDE"}</button></section> : null}
+
+      {ride?.status === "ACTIVE" ? <section className="mt-6"><Meter durationSeconds={displayDuration} distanceMeters={ride.distanceMeters} fareCents={ride.fareCents} muted={ride.recoveryRequired} /><div className="mt-4"><RideMap points={ride.points} /></div></section> : null}
+      {ride?.status === "ACTIVE" && !ride.recoveryRequired ? <section className="mt-5 rounded-2xl border border-slate-200 p-5"><h2 className="text-lg font-semibold">When you get off</h2><p className="mt-2 text-sm leading-6 text-slate-600">Choose a payment method to keep with this ride. CORRIDOR records the fare, but never confirms an external payment.</p><div className="mt-4 grid grid-cols-3 gap-2">{(["PAYID", "CASH", "OTHER"] as const).map((method) => <button key={method} className={`min-h-12 rounded-xl border px-2 text-sm font-semibold ${settlementMethod === method ? "border-blue-700 bg-blue-50 text-blue-800" : "border-slate-200 text-slate-700"}`} onClick={() => setSettlementMethod(method)}>{settlementLabels[method]}</button>)}</div>{settlementMethod === "PAYID" ? <><label className="mt-5 block text-sm font-medium text-slate-800" htmlFor="driver-payid">Driver PayID <span className="font-normal text-slate-500">(optional)</span></label><input id="driver-payid" className="mt-2 h-14 w-full rounded-xl border border-slate-300 px-4" autoComplete="off" placeholder="Mobile, email, or other PayID" value={payId} onChange={(event) => setPayId(event.target.value)} /><p className="mt-2 text-xs leading-5 text-slate-500">Add it before finalizing if you want it saved here for banking-app copy and paste.</p></> : <p className="mt-5 text-sm leading-6 text-slate-600">{settlementMethod === "CASH" ? "Cash is selected. You can finalize without entering payment details." : "You can finalize now and settle the fare separately."}</p>}<button className="mt-5 min-h-14 w-full rounded-xl bg-blue-700 px-5 font-semibold text-white disabled:opacity-50" disabled={busy} onClick={finalize}>{busy ? "Finalizing…" : "FINALIZE RIDE"}</button></section> : null}
+
       {ride?.status === "INTERRUPTED" ? <section className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-red-700">Ride interrupted</p><p className="mt-3 text-sm leading-6 text-red-900">This ride ended because the system could not confirm that it was still continuing. Last known measurements are shown for context only; no final fare or payment was verified.</p></section> : null}
-      {ride?.status === "COMPLETED" ? <section className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-700">Ride complete</p><div className="mt-4 grid grid-cols-3 gap-3 text-center"><div><p className="text-xl font-semibold tabular-nums">{formatDuration(ride.durationSeconds)}</p><p className="mt-1 text-xs text-emerald-700">time</p></div><div><p className="text-xl font-semibold tabular-nums">{(ride.distanceMeters / 1000).toFixed(2)}</p><p className="mt-1 text-xs text-emerald-700">km</p></div><div><p className="text-xl font-semibold tabular-nums">{formatFare(ride.fareCents)}</p><p className="mt-1 text-xs text-emerald-700">fare</p></div></div><div className="mt-5 flex gap-2"><div className="flex-1 rounded-lg bg-white px-3 py-3 text-sm text-slate-700">{ride.driverPayId ?? "No PayID recorded"}</div><button className="rounded-lg bg-white px-3 py-3 text-sm font-semibold text-slate-800" onClick={copyPayId} disabled={!ride.driverPayId}>COPY</button></div><p className="mt-3 text-xs leading-5 text-emerald-800">CORRIDOR does not verify external bank payment.</p></section> : null}
+      {ride?.status === "COMPLETED" ? <section className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-700">Ride complete</p><div className="mt-4"><Meter durationSeconds={ride.durationSeconds} distanceMeters={ride.distanceMeters} fareCents={ride.fareCents} completed /></div><div className="mt-4"><RideMap points={ride.points} /></div>{ride.settlementMethod === "PAYID" && ride.driverPayId ? <section className="mt-5 rounded-xl bg-white p-4"><h2 className="font-semibold text-slate-950">Banking app details</h2><p className="mt-2 text-sm leading-6 text-slate-600">Copy each value into your banking app, then confirm the recipient yourself.</p><CopyRow label="Driver PayID" value={ride.driverPayId} onCopy={() => copyText(ride.driverPayId!, "PayID")} /><CopyRow label="Amount" value={formatFare(ride.fareCents)} onCopy={() => copyText(formatFare(ride.fareCents), "Amount")} /><CopyRow label="Description" value="CORRIDOR ride" onCopy={() => copyText("CORRIDOR ride", "Description")} /><CopyRow label="Reference" value={completedReference} onCopy={() => copyText(completedReference, "Reference")} /></section> : <p className="mt-5 text-sm leading-6 text-emerald-900">{ride.settlementMethod === "CASH" ? "Cash was selected. CORRIDOR records the fare, not whether cash changed hands." : `${settlementLabels[ride.settlementMethod]} was selected. CORRIDOR records the fare, not payment confirmation.`}</p>}<p className="mt-4 text-xs leading-5 text-emerald-800">CORRIDOR does not verify external bank payment.</p></section> : null}
       {ride?.status === "READY" && ride.pairingStatus !== "PENDING" && ride.pairingStatus !== "PAIRED" ? <button className="mt-5 w-full text-sm font-medium text-slate-600 underline underline-offset-4" disabled={busy} onClick={regenerate}>QR not visible? Generate a new one</button> : null}
       {message ? <p className="mt-4 text-sm text-emerald-700">{message}</p> : null}
       {error ? <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm leading-6 text-red-800">{error}</p> : null}
       <p className="mt-8 text-center text-xs text-slate-400">{publicId}</p>
     </CorridorShell>
   );
+}
+
+function riderHeader(ride: Ride | null) {
+  if (!ride || (ride.status === "READY" && ride.pairingStatus === "UNPAIRED")) return { title: "Show your QR", description: "Ask a driver going your way, then show them this code." };
+  if (ride.pairingStatus === "PENDING") return { title: "Confirm your driver", description: "Enter the code the driver shows you." };
+  if (ride.status === "READY" && ride.pairingStatus === "PAIRED") return { title: "Driver paired", description: "Your driver can now begin the ride." };
+  if (ride.status === "ACTIVE") return { title: "Ride in progress", description: "Time, distance, and fare update as you travel." };
+  if (ride.status === "COMPLETED") return { title: "Ride complete", description: "Your journey and payment handoff are saved below." };
+  return { title: "Ride interrupted", description: "CORRIDOR could not verify that this ride continued." };
+}
+
+function Meter({ durationSeconds, distanceMeters, fareCents, muted = false, completed = false }: { durationSeconds: number; distanceMeters: number; fareCents: number | null; muted?: boolean; completed?: boolean }) {
+  return <div className={`rounded-2xl border p-5 ${completed ? "border-emerald-200 bg-white text-slate-950" : "border-slate-200 bg-slate-950 text-white"}`}><p className={`text-xs font-semibold uppercase tracking-[0.16em] ${completed ? "text-emerald-700" : "text-slate-300"}`}>{completed ? "Completed journey" : muted ? "Last known reading" : "Ride in progress"}</p><div className="mt-5 grid grid-cols-3 gap-3 text-center"><div><p className="text-2xl font-semibold tabular-nums">{formatDuration(durationSeconds)}</p><p className={`mt-1 text-xs ${completed ? "text-emerald-700" : "text-slate-400"}`}>time</p></div><div><p className="text-2xl font-semibold tabular-nums">{(distanceMeters / 1000).toFixed(2)}</p><p className={`mt-1 text-xs ${completed ? "text-emerald-700" : "text-slate-400"}`}>km</p></div><div><p className="text-2xl font-semibold tabular-nums">{formatFare(fareCents)}</p><p className={`mt-1 text-xs ${completed ? "text-emerald-700" : "text-slate-400"}`}>fare</p></div></div></div>;
+}
+
+function CopyRow({ label, value, onCopy }: { label: string; value: string; onCopy: () => void }) {
+  return <div className="mt-3 flex items-center gap-2"><div className="min-w-0 flex-1"><p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{label}</p><p className="mt-1 break-all text-sm text-slate-800">{value}</p></div><button className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-800" onClick={onCopy}>COPY</button></div>;
+}
+
+function formatDuration(seconds: number) {
+  const minutes = Math.floor(seconds / 60).toString().padStart(2, "0");
+  const remainder = (seconds % 60).toString().padStart(2, "0");
+  return `${minutes}:${remainder}`;
+}
+
+function formatFare(cents: number | null) {
+  return cents == null ? "—" : `A$${(cents / 100).toFixed(2)}`;
 }

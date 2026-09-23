@@ -58,6 +58,7 @@ The browser should not own authoritative ride state or write directly to SQLite.
 | `/` | Rider-first landing page with primary **BEGIN RIDE** action | Rider |
 | `/ride/[publicId]` | QR display, pairing status, active meter, map, finalization | Rider |
 | `/join/[publicId]` | QR landing page, creates pending driver session, displays code | Driver |
+| `/driver/trips` | Completed trips for the current driver guest session | Driver |
 | `/activity` | Sanitized live activity | Public |
 | `/history` | Rides associated with the current rider guest session | Rider |
 | `/help` | Simple explanation of the QR and pairing flow | Public/rider/driver |
@@ -75,8 +76,9 @@ The home page should not contain a separate driver CTA. Driver entry is created 
 | `POST` | `/api/rides/[publicId]/regenerate-qr` | Rider session | Invalidate the current token/pending attempt and issue a new QR. |
 | `POST` | `/api/rides/[publicId]/begin` | Paired driver session | Transition `READY` to `ACTIVE`. |
 | `POST` | `/api/rides/[publicId]/location` | Rider session + `ACTIVE` ride | Submit one GPS sample; server filters and persists accepted points. |
-| `POST` | `/api/rides/[publicId]/finalize` | Rider session + `ACTIVE` ride | Capture PayID, calculate final fare, transition to `COMPLETED`. |
+| `POST` | `/api/rides/[publicId]/finalize` | Rider session + `ACTIVE` ride | Optionally capture PayID and settlement preference, calculate final fare, transition to `COMPLETED`. |
 | `GET` | `/api/rides/history` | Rider session | Return that guest session's recent rides. |
+| `GET` | `/api/rides/driver-history` | Driver session | Return that driver guest session's completed trips. |
 | `GET` | `/api/public/rides` | Public | Return sanitized activity only. |
 | `GET` | `/api/health` | Public or restricted | Report process/database health without exposing secrets or ride data. |
 
@@ -133,6 +135,17 @@ Pairing is represented separately so the main ride state remains small.
 | `RIDER` | Session that created and controls the ride |
 | `DRIVER` | Guest session created through QR scanning |
 
+### `SettlementMethod`
+
+This is an optional recorded handoff preference, not proof that payment occurred.
+
+| Value | Meaning |
+|---|---|
+| `PAYID` | Rider intends to use a privately stored driver PayID. |
+| `CASH` | Rider selected cash. |
+| `OTHER` | Rider will settle outside the listed methods. |
+| `NOT_RECORDED` | No method was selected. |
+
 ### `ExpiryReason`
 
 | Value | Meaning |
@@ -180,6 +193,7 @@ One row per ride. This is the authoritative ride record.
 | `duration_seconds` | `INTEGER` | Yes | Server-calculated final duration. |
 | `fare_cents` | `INTEGER` | Yes | Calculated fare in integer cents; never implies payment occurred. |
 | `driver_pay_id` | `TEXT` | Yes | Private rider-entered PayID; never public. |
+| `settlement_method` | `TEXT` enum | No | `SettlementMethod`; defaults to `NOT_RECORDED` and never means payment was verified. |
 | `expiry_reason` | `TEXT` enum | Yes | Required when status is `EXPIRED`. |
 | `interruption_reason` | `TEXT` enum | Yes | Required when status is `INTERRUPTED`. |
 

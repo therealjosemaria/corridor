@@ -8,6 +8,8 @@ import {
   beginRide,
   createRide,
   driverActiveRide,
+  driverHistory,
+  finalizeRide,
   findSession,
   getRide,
   initializeCoreSchema,
@@ -85,6 +87,25 @@ test("consumes QR once, pairs only after rider code confirmation, then permits d
     assert.equal(beginRide(h.db, created.ride.publicId, driver, new Date("2026-09-23T00:01:01.000Z")).status, "ACTIVE");
     assert.deepEqual(driverActiveRide(h.db, driver), { publicId: created.ride.publicId, status: "ACTIVE" });
     assert.equal(getRide(h.db, created.ride.publicId, rider).status, "ACTIVE");
+  } finally {
+    h.close();
+  }
+});
+
+test("keeps completed driver trips private to the driver guest session", () => {
+  const h = harness();
+  try {
+    const created = createRide(h.db, null, "http://localhost:3000", new Date("2026-09-23T00:00:00.000Z"));
+    const rider = findSession(h.db, created.sessionToken);
+    assert.ok(rider);
+    const joined = joinRide(h.db, created.ride.publicId, created.ride.qrUrl!.split("token=")[1], "http://localhost:3000", new Date("2026-09-23T00:00:01.000Z"));
+    const driver = findSession(h.db, joined.sessionToken);
+    assert.ok(driver);
+    pairRide(h.db, created.ride.publicId, rider, joined.pairingCode, new Date("2026-09-23T00:00:02.000Z"));
+    beginRide(h.db, created.ride.publicId, driver, new Date("2026-09-23T00:00:03.000Z"));
+    finalizeRide(h.db, created.ride.publicId, rider, "", "CASH", new Date("2026-09-23T00:05:03.000Z"));
+    assert.equal(driverHistory(h.db, driver).length, 1);
+    assert.equal(driverHistory(h.db, driver)[0].publicId, created.ride.publicId);
   } finally {
     h.close();
   }

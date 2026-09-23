@@ -7,6 +7,7 @@ import {
   beginRide,
   createRide,
   driverActiveRide,
+  driverHistory,
   finalizeRide,
   findSession,
   getRide,
@@ -18,6 +19,7 @@ import {
   sessionCookie,
   riderHistory,
 } from "./core";
+import type { SettlementMethod } from "./core";
 import { recordLocation } from "./location";
 import { submitIncidentFeedback } from "./feedback";
 import { publicActivity } from "./public-activity";
@@ -192,6 +194,12 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
       return;
     }
 
+    if (req.method === "GET" && url.pathname === "/api/rides/driver-history") {
+      const session = guestSession(req);
+      send(res, 200, { rides: session?.role === "DRIVER" ? driverHistory(db, session) : [] });
+      return;
+    }
+
     if (parts[0] !== "api" || parts[1] !== "rides" || !parts[2]) {
       send(res, 404, { error: "NOT_FOUND" });
       return;
@@ -246,8 +254,10 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
 
     if (req.method === "POST" && parts[3] === "finalize" && parts.length === 4) {
       const body = await readJson(req);
-      if (typeof body.driverPayId !== "string") throw new Error("PAY_ID_INVALID");
-      send(res, 200, { ride: finalizeRide(db, publicId, session ?? { id: "", role: "DRIVER" }, body.driverPayId) });
+      if (body.driverPayId != null && typeof body.driverPayId !== "string") throw new Error("PAY_ID_INVALID");
+      const settlementMethod = body.settlementMethod ?? "NOT_RECORDED";
+      if (typeof settlementMethod !== "string" || !(["PAYID", "CASH", "OTHER", "NOT_RECORDED"] as const).includes(settlementMethod as SettlementMethod)) throw new Error("SETTLEMENT_METHOD_INVALID");
+      send(res, 200, { ride: finalizeRide(db, publicId, session ?? { id: "", role: "DRIVER" }, body.driverPayId ?? "", settlementMethod as SettlementMethod) });
       return;
     }
 

@@ -64,7 +64,7 @@ test("declining or timing out recovery produces terminal INTERRUPTED without a f
     const ride = activeRide(h);
     const start = new Date();
     promptActiveRides(h.db, start);
-    assert.throws(() => finalizeRide(h.db, ride.publicId, ride.rider, "0412 345 678", new Date(start.getTime() + 1000)), /RECOVERY_REQUIRED/);
+    assert.throws(() => finalizeRide(h.db, ride.publicId, ride.rider, "0412 345 678", "PAYID", new Date(start.getTime() + 1000)), /RECOVERY_REQUIRED/);
     assert.throws(() => recordLocation(h.db, ride.publicId, ride.rider, {
       clientSampleId: "blocked-during-recovery",
       latitude: -33.8688,
