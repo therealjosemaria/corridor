@@ -4,7 +4,7 @@ This file is the working handoff for the current development cycle. It contains 
 
 ## Snapshot
 
-- Repository status: Phase 3 active-meter slice implemented; finalization, history, public activity, and recovery remain.
+- Repository status: Phase 4 completion/history/public-activity slice implemented; recovery, supervision, tunnel deployment, and physical trial remain.
 - GitHub access: private repository `therealjosemaria/corridor` exists; local `main` tracks `origin/main`.
 - Product stage: implementation handoff / pre-trial vertical slice.
 - Current objective: build and verify the smallest working `QR → Begin → GPS/timer/map/fare → PayID → Finalize → history/public activity` flow.
@@ -116,9 +116,8 @@ The concrete technology versions and repository layout are recorded in [`FINAL_A
 
 ### Still required before the first run
 
-- Add PayID capture/copy, finalization, history, and sanitized public activity.
 - Add recovery/outage states, process heartbeat, and `INTERRUPTED` handling.
-- Add the remaining idempotency, finalization, public-sanitization, and recovery tests.
+- Add the remaining recovery and outage tests.
 - Wire Pi process supervision and the dedicated HTTPS tunnel.
 - Add a two-phone moving-vehicle test checklist.
 
@@ -128,7 +127,7 @@ The concrete technology versions and repository layout are recorded in [`FINAL_A
 
 ### Current status
 
-The product structure is sufficiently defined to continue implementation. Phase 2 provides guest sessions, QR pairing, and driver begin. Phase 3 now adds server-filtered GPS, distance accumulation, configurable fare, active meter polling, and a compact Leaflet journey map. The next phase is finalization and history/public activity.
+The product structure is sufficiently defined to continue implementation. Phase 2 provides guest sessions and pairing; Phase 3 provides server-filtered GPS, distance, fare, active meter, and map; Phase 4 now provides external PayID capture, normal completion, rider history, and sanitized public activity. The next phase is recovery and deployment hardening.
 
 ## QR branding direction (proposed)
 
@@ -300,11 +299,10 @@ GET  /public/rides
 
 ## Next actions
 
-1. Add PayID capture/copy, finalization, history, and sanitized public activity.
-2. Add API health/reconnecting states and restart recovery with `INTERRUPTED`.
-3. Add focused automated tests and a two-phone moving-vehicle test checklist.
-4. Wire Pi process supervision and a dedicated HTTPS tunnel.
-5. Test the complete flow, record observations, and promote only validated core changes to `AGENTS.md`.
+1. Add API health/reconnecting states and restart recovery with `INTERRUPTED`.
+2. Add focused recovery/outage tests and a two-phone moving-vehicle test checklist.
+3. Wire Pi process supervision and a dedicated HTTPS tunnel.
+4. Test the complete flow, record observations, and promote only validated core changes to `AGENTS.md`.
 
 ## Change log
 
@@ -317,3 +315,5 @@ GET  /public/rides
 - Verified Phase 2 with four domain tests, TypeScript, lint, production build, and a real two-client HTTP smoke test.
 - Implemented Phase 3 GPS filtering, distance accumulation, configurable fare, active meter, and Leaflet route map.
 - Verified Phase 3 with seven domain tests, TypeScript, lint, production build, and a real two-client HTTP GPS smoke test.
+- Implemented Phase 4 PayID capture/copy, normal completion, rider history, and sanitized public activity.
+- Verified Phase 4 with nine domain tests, TypeScript, lint, production build, and a real two-client HTTP finalization/history/public smoke test.

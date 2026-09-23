@@ -11,6 +11,10 @@ export default function CorridorShell({ children }: { children: ReactNode }) {
           </a>
         </div>
         {children}
+        <div className="mt-10 flex justify-center gap-5 border-t border-slate-100 pt-5 text-xs text-slate-500">
+          <a className="underline-offset-4 hover:underline" href="/history">My rides</a>
+          <a className="underline-offset-4 hover:underline" href="/activity">Live activity</a>
+        </div>
       </div>
     </main>
   );

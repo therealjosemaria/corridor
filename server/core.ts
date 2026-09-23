@@ -26,6 +26,7 @@ export type RideView = {
   distanceMeters: number;
   durationSeconds: number;
   fareCents: number | null;
+  driverPayId: string | null;
   points: Array<{ latitude: number; longitude: number; accuracyMeters: number | null; speedMps: number | null; recordedAt: string }>;
   riderCanRegenerateQr: boolean;
   qrUrl: string | null;
@@ -157,6 +158,7 @@ type RideRow = {
   completed_at: string | null;
   distance_meters: number;
   fare_cents: number | null;
+  driver_pay_id: string | null;
 };
 
 type PairingAttemptRow = {
@@ -199,6 +201,7 @@ function viewForRow(db: Db, row: RideRow, rider: boolean, now = new Date()): Rid
     distanceMeters: row.distance_meters,
     durationSeconds,
     fareCents,
+    driverPayId: rider ? row.driver_pay_id : null,
     points: rider || row.driver_session_id ? points.map((point) => ({ latitude: point.latitude, longitude: point.longitude, accuracyMeters: point.accuracy_meters, speedMps: point.speed_mps, recordedAt: point.recorded_at })) : [],
     riderCanRegenerateQr: rider && row.status === "READY",
     qrUrl,
@@ -339,6 +342,34 @@ export function getRide(db: Db, publicIdValue: string, session: Session | null) 
   const isDriver = session?.role === "DRIVER" && (session.id === row.driver_session_id || session.id === pending?.driver_session_id);
   if (!isRider && !isDriver) throw new Error("RIDE_ACCESS_DENIED");
   return viewForRow(db, row, isRider, new Date());
+}
+
+export function finalizeRide(db: Db, publicIdValue: string, rider: Session, driverPayId: string, now = new Date()) {
+  if (rider.role !== "RIDER") throw new Error("RIDER_SESSION_REQUIRED");
+  const payId = driverPayId.trim();
+  if (!payId || payId.length > 100 || /[\u0000-\u001f\u007f]/.test(payId)) throw new Error("PAY_ID_INVALID");
+  const row = rideRow(db, publicIdValue);
+  if (!row || row.rider_session_id !== rider.id) throw new Error("RIDE_ACCESS_DENIED");
+  if (row.status === "COMPLETED") return viewForRow(db, row, true, now);
+  if (row.status !== "ACTIVE") throw new Error("RIDE_NOT_ACTIVE");
+  if (!row.started_at) throw new Error("RIDE_NOT_STARTED");
+  const nowValue = nowIso(now);
+  const durationSeconds = Math.max(0, Math.floor((now.getTime() - new Date(row.started_at).getTime()) / 1000));
+  const fareCents = calculateFare(farePolicy(db, (db.prepare("SELECT fare_policy_id FROM rides WHERE id = ?").get(row.id) as { fare_policy_id: string }).fare_policy_id), row.distance_meters, durationSeconds);
+  const result = db.prepare(
+    `UPDATE rides SET status = 'COMPLETED', completed_at = ?, duration_seconds = ?, fare_cents = ?, driver_pay_id = ?, last_activity_at = ?
+     WHERE id = ? AND rider_session_id = ? AND status = 'ACTIVE'`
+  ).run(nowValue, durationSeconds, fareCents, payId, nowValue, row.id, rider.id);
+  if (result.changes !== 1) throw new Error("RIDE_FINALIZE_CONFLICT");
+  const completed = rideRow(db, publicIdValue);
+  if (!completed) throw new Error("RIDE_NOT_FOUND");
+  return viewForRow(db, completed, true, now);
+}
+
+export function riderHistory(db: Db, rider: Session) {
+  if (rider.role !== "RIDER") throw new Error("RIDER_SESSION_REQUIRED");
+  const rows = db.prepare("SELECT * FROM rides WHERE rider_session_id = ? ORDER BY created_at DESC LIMIT 50").all(rider.id) as RideRow[];
+  return rows.map((row) => viewForRow(db, row, true));
 }
 
 export function initializeCoreSchema(db: Db) {

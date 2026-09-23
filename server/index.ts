@@ -4,6 +4,7 @@ import db from "./db";
 import {
   beginRide,
   createRide,
+  finalizeRide,
   findSession,
   getRide,
   initializeCoreSchema,
@@ -12,8 +13,10 @@ import {
   readSessionCookie,
   regenerateQr,
   sessionCookie,
+  riderHistory,
 } from "./core";
 import { recordLocation } from "./location";
+import { publicActivity } from "./public-activity";
 
 const port = Number(process.env.PORT ?? 5000);
 const frontendOrigin = process.env.CORRIDOR_FRONTEND_ORIGIN ?? "http://localhost:3000";
@@ -93,10 +96,21 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
       return;
     }
 
+    if (req.method === "GET" && url.pathname === "/api/public/rides") {
+      send(res, 200, { rides: publicActivity(db) });
+      return;
+    }
+
     if (req.method === "POST" && url.pathname === "/api/rides") {
       const session = findSession(db, readSessionCookie(req.headers.cookie));
       const result = createRide(db, session, requestOrigin(req));
       send(res, 201, result, result.sessionToken ? sessionCookie(result.sessionToken) : undefined);
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/rides/history") {
+      const session = findSession(db, readSessionCookie(req.headers.cookie));
+      send(res, 200, { rides: riderHistory(db, session ?? { id: "", role: "DRIVER" }) });
       return;
     }
 
@@ -148,6 +162,13 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
         speedMps: body.speedMps == null ? null : Number(body.speedMps),
         recordedAt: typeof body.recordedAt === "string" ? body.recordedAt : "",
       }));
+      return;
+    }
+
+    if (req.method === "POST" && parts[3] === "finalize" && parts.length === 4) {
+      const body = await readJson(req);
+      if (typeof body.driverPayId !== "string") throw new Error("PAY_ID_INVALID");
+      send(res, 200, { ride: finalizeRide(db, publicId, session ?? { id: "", role: "DRIVER" }, body.driverPayId) });
       return;
     }
 
