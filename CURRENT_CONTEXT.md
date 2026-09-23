@@ -118,7 +118,7 @@ The concrete technology versions and repository layout are recorded in [`FINAL_A
 
 - Install/enable the supplied Pi systemd service and configure the dedicated HTTPS tunnel.
 - Set the cloud frontend API origin and verify cross-origin credentials through the tunnel.
-- Run the two-phone moving-vehicle trial and record observations.
+- Run [TRIAL_CHECKLIST.md](TRIAL_CHECKLIST.md) on two phones and record observations.
 
 ### Deliberately deferred
 
@@ -320,3 +320,4 @@ GET  /public/rides
 - Verified Phase 5 with eleven domain tests, TypeScript, lint, and production build.
 - Added Pi deployment artifacts, runtime environment template, systemd service definition, health check, and restart-recovery smoke test.
 - Fixed Leaflet to load client-only and verified all six built frontend routes serve successfully.
+- Added [TRIAL_CHECKLIST.md](TRIAL_CHECKLIST.md) for the first two-phone physical experiment.
