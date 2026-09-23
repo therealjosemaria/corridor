@@ -10,6 +10,7 @@ type Report = { publicId: string; status: RideStatus; pairingStatus: string; cre
 type Dashboard = { summary: Summary; activeRides: Report[]; reports: Report[]; feedback: Feedback[] };
 type Feedback = { id: string; publicId: string; message: string; createdAt: string; status: "NEW" | "REVIEWED" };
 type StatusFilter = RideStatus | "ALL";
+const SERVICE_UNAVAILABLE_MESSAGE = "CORRIDOR is temporarily unavailable. Please try again shortly.";
 
 const statusOptions: Array<{ value: StatusFilter; label: string }> = [
   { value: "ALL", label: "All statuses" },
@@ -52,7 +53,7 @@ export default function AdminDashboardClient() {
       setError(null);
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 401) setAuthenticated(false);
-      else setError("The admin dashboard is temporarily unavailable.");
+      else setError(SERVICE_UNAVAILABLE_MESSAGE);
     }
   }, []);
 
@@ -74,7 +75,7 @@ export default function AdminDashboardClient() {
       setPassword("");
       await load();
     } catch (reason) {
-      setError(reason instanceof ApiError && reason.status === 401 ? "The admin username or password is not correct." : "Admin login is temporarily unavailable.");
+      setError(reason instanceof ApiError && reason.status === 401 ? "The admin username or password is not correct." : SERVICE_UNAVAILABLE_MESSAGE);
     } finally {
       setBusy(false);
     }
