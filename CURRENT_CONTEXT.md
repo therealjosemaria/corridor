@@ -41,7 +41,7 @@ The public Opcient project was inspected from [github.com/Opcient/opcient-websit
 - Its public website shell is appropriate for informational pages, but CORRIDOR's rider, driver, and active-meter pages must remain focused, phone-first application screens.
 - It is a reference only; CORRIDOR does not copy Opcient branding, content, or business logic.
 
-## Final architecture (pending implementation)
+## Final architecture (implemented, pending physical trial)
 
 This is the implementation blueprint. It is intentionally small and remains reversible where trial evidence may change product behavior.
 
@@ -321,3 +321,4 @@ GET  /public/rides
 - Added Pi deployment artifacts, runtime environment template, systemd service definition, health check, and restart-recovery smoke test.
 - Fixed Leaflet to load client-only and verified all six built frontend routes serve successfully.
 - Added [TRIAL_CHECKLIST.md](TRIAL_CHECKLIST.md) for the first two-phone physical experiment.
+- Added automatic same-device active/ready ride recovery from the home screen and persisted the QR in local storage.

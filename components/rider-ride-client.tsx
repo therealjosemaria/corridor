@@ -46,7 +46,7 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
   }, [publicId]);
 
   useEffect(() => {
-    setQr(sessionStorage.getItem(`corridor:qr:${publicId}`));
+    setQr(localStorage.getItem(`corridor:qr:${publicId}`));
     void refresh();
     const timer = window.setInterval(() => void refresh(), 3000);
     return () => window.clearInterval(timer);
@@ -117,7 +117,7 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
     setBusy(true);
     try {
       const result = await corridorApi<{ qrUrl: string }>(`/api/rides/${encodeURIComponent(publicId)}/regenerate-qr`, { method: "POST" });
-      sessionStorage.setItem(`corridor:qr:${publicId}`, result.qrUrl);
+      localStorage.setItem(`corridor:qr:${publicId}`, result.qrUrl);
       setQr(result.qrUrl);
       setMessage("A new QR is ready.");
       await refresh();
