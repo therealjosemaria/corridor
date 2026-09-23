@@ -352,6 +352,26 @@ export function getRide(db: Db, publicIdValue: string, session: Session | null) 
   return viewForRow(db, row, isRider, new Date());
 }
 
+export function driverActiveRide(db: Db, driver: Session) {
+  if (driver.role !== "DRIVER") throw new Error("DRIVER_SESSION_REQUIRED");
+  return db.prepare(
+    `SELECT r.public_id AS publicId, r.status
+     FROM rides r
+     WHERE r.status IN ('READY', 'ACTIVE')
+       AND (
+         r.driver_session_id = ?
+         OR EXISTS (
+           SELECT 1 FROM pairing_attempts p
+           WHERE p.ride_id = r.id
+             AND p.driver_session_id = ?
+             AND p.status IN ('PENDING_CODE', 'PAIRED')
+         )
+       )
+     ORDER BY r.last_activity_at DESC
+     LIMIT 1`
+  ).get(driver.id, driver.id) as { publicId: string; status: "READY" | "ACTIVE" } | undefined ?? null;
+}
+
 export function finalizeRide(db: Db, publicIdValue: string, rider: Session, driverPayId: string, now = new Date()) {
   if (rider.role !== "RIDER") throw new Error("RIDER_SESSION_REQUIRED");
   const payId = driverPayId.trim();

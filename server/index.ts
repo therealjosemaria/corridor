@@ -4,6 +4,7 @@ import db from "./db";
 import {
   beginRide,
   createRide,
+  driverActiveRide,
   finalizeRide,
   findSession,
   getRide,
@@ -120,6 +121,12 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
     if (req.method === "GET" && url.pathname === "/api/rides/history") {
       const session = findSession(db, readSessionCookie(req.headers.cookie));
       send(res, 200, { rides: riderHistory(db, session ?? { id: "", role: "DRIVER" }) });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/rides/driver-active") {
+      const session = findSession(db, readSessionCookie(req.headers.cookie));
+      send(res, 200, { ride: session?.role === "DRIVER" ? driverActiveRide(db, session) : null });
       return;
     }
 

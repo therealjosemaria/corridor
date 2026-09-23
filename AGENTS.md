@@ -20,6 +20,8 @@ The driver must be able to start as a guest through a lightweight web page. The 
 
 Do not require an app install, account creation, password, payment setup, destination, or driver profile for the initial experiment. The passenger may carry the remaining interaction: GPS tracking, PayID entry, finalization, and history.
 
+After pairing, the driver screen shows the current calculated fare, distance, and elapsed time. The driver session is held in an HttpOnly browser cookie so a refresh or revisit can recover the assigned READY/ACTIVE ride; the cookie identifies the guest session, while the server remains authoritative for the ride.
+
 CORRIDOR is phone-first. Design and test portrait widths around 320–430px before desktop. Use large touch targets, one-column layouts, full-width primary actions, and no hover-only or wide-screen-dependent interactions. Desktop is secondary.
 
 ## QR pairing confirmation
@@ -77,6 +79,8 @@ The browser/device supplies location. The map only visualizes it. Record the sma
 ```text
 latitude, longitude, timestamp, accuracy, speed
 ```
+
+The browser's optional GPS-reported speed is retained as telemetry and corroborating evidence, but is not required for distance or fare calculation. Distance is calculated from accepted coordinate checkpoints and timestamps; submitted speed must never be treated as the authoritative meter.
 
 While `ACTIVE`, periodically send samples to the server. Apply basic filtering: reject clearly inaccurate samples and physically impossible jumps, then accumulate distance between accepted points. Do not make sophisticated map matching a prerequisite. The ride screen is a digital meter first: status, elapsed time, distance, fare, then a small journey-evidence map.
 

@@ -20,6 +20,7 @@ This file is the working handoff for the current development cycle. It contains 
 - QR lifecycle: initial five-minute expiry; single-use on successful scan; rider regeneration invalidates the previous token and pending attempt; pairing code expires five minutes after scan.
 - Recovery UX: after a recoverable server interruption, ask the rider whether the ride is still going. Resume only after rider confirmation; otherwise end as `INTERRUPTED` with a descriptive system-failure reason.
 - Availability UX: the cloud page may remain live while the Pi API is down; show temporary outage/reconnecting states and disable server-dependent actions instead of generating local QR/codes or stale confirmations.
+- Driver recovery UX: after pairing, the driver sees live calculated time, distance, and fare. The HttpOnly driver session cookie allows the driver page to recover the assigned READY/ACTIVE ride after refresh or revisit; the home screen exposes a continue link when that session has an open ride.
 
 ## Frontend reference inspected
 
@@ -112,6 +113,7 @@ The concrete technology versions and repository layout are recorded in [`FINAL_A
 - Server-owned ride state and restart recovery direction.
 - Guest sessions, fresh ride IDs, privacy boundary, fare semantics, and external payment handoff.
 - Ten-second initial GPS sampling and short-ride trial assumption.
+- Browser GPS-reported speed is stored as optional telemetry only. Server distance uses accepted coordinate checkpoints and timestamp-derived jump validation; speed is not used as the fare meter.
 - Leaflet map approach and Raspberry Pi hosting direction.
 
 ### Still required before the first run
