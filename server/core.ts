@@ -107,8 +107,8 @@ function initializeSchema(db: Db) {
   db.exec(schema);
 }
 
-export function sessionCookie(token: string, secure = process.env.NODE_ENV === "production") {
-  const attributes = [SESSION_COOKIE + "=" + encodeURIComponent(token), "Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=2592000"];
+export function sessionCookie(token: string, secure = process.env.NODE_ENV === "production", crossSite = false) {
+  const attributes = [SESSION_COOKIE + "=" + encodeURIComponent(token), "Path=/", "HttpOnly", `SameSite=${crossSite ? "None" : "Lax"}`, "Max-Age=2592000"];
   if (secure) attributes.push("Secure");
   return attributes.join("; ");
 }

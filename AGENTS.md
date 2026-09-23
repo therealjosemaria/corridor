@@ -173,6 +173,8 @@ The first controlled prototype uses a split availability model: the frontend/pag
 
 The application must use short HTTP requests for GPS, status, pairing, begin, and finalize operations. Do not hold one server request open for the duration of a ride. Durable ride state remains on disk/database, not process memory.
 
+When the frontend is served from a different HTTPS site than the Pi API, authenticated guest/admin cookies must be issued as `SameSite=None; Secure`. For local LAN HTTP testing, retain `SameSite=Lax` so the browser accepts the cookie. Cookie attributes are selected from the request origin; the API must allow only configured frontend origins.
+
 ## Core domain shape
 
 Conceptual entities are:

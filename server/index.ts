@@ -41,6 +41,13 @@ function requestOrigin(req: http.IncomingMessage) {
   return process.env.CORRIDOR_PUBLIC_ORIGIN ?? req.headers.origin ?? frontendOrigin;
 }
 
+function requestCookieOptions(req: http.IncomingMessage) {
+  const origin = req.headers.origin ?? "";
+  const secure = process.env.NODE_ENV === "production" || origin.startsWith("https://");
+  const crossSite = secure && origin === process.env.CORRIDOR_PUBLIC_ORIGIN && origin !== frontendOrigin;
+  return { secure, crossSite };
+}
+
 function writeCors(req: http.IncomingMessage, res: http.ServerResponse) {
   const origin = req.headers.origin;
   if (origin && (origin === frontendOrigin || origin === process.env.CORRIDOR_PUBLIC_ORIGIN)) {
@@ -115,13 +122,15 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
       const body = await readJson(req);
       if (typeof body.username !== "string" || typeof body.password !== "string") throw new Error("ADMIN_LOGIN_INVALID");
       const result = loginAdmin(db, body.username, body.password);
-      send(res, 200, { authenticated: true, username: result.username }, adminSessionCookie(result.sessionToken));
+      const cookie = requestCookieOptions(req);
+      send(res, 200, { authenticated: true, username: result.username }, adminSessionCookie(result.sessionToken, cookie.secure, cookie.crossSite));
       return;
     }
 
     if (req.method === "POST" && url.pathname === "/api/admin/logout") {
       logoutAdmin(db, readAdminSessionCookie(req.headers.cookie));
-      send(res, 200, { authenticated: false }, clearAdminSessionCookie());
+      const cookie = requestCookieOptions(req);
+      send(res, 200, { authenticated: false }, clearAdminSessionCookie(cookie.secure, cookie.crossSite));
       return;
     }
 
@@ -154,7 +163,8 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
     if (req.method === "POST" && url.pathname === "/api/rides") {
       const session = findSession(db, readSessionCookie(req.headers.cookie));
       const result = createRide(db, session, requestOrigin(req));
-      send(res, 201, result, result.sessionToken ? sessionCookie(result.sessionToken) : undefined);
+      const cookie = requestCookieOptions(req);
+      send(res, 201, result, result.sessionToken ? sessionCookie(result.sessionToken, cookie.secure, cookie.crossSite) : undefined);
       return;
     }
 
@@ -187,7 +197,8 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
       const token = url.searchParams.get("token");
       if (!token) throw new Error("QR_INVALID_OR_EXPIRED");
       const result = joinRide(db, publicId, token, requestOrigin(req));
-      send(res, 200, result, sessionCookie(result.sessionToken));
+      const cookie = requestCookieOptions(req);
+      send(res, 200, result, sessionCookie(result.sessionToken, cookie.secure, cookie.crossSite));
       return;
     }
 

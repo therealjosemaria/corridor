@@ -55,14 +55,14 @@ export function initializeAdminUser(db: Db, now = new Date()) {
   db.prepare("INSERT INTO admin_users (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)").run(id(), username, passwordHash(password), nowIso(now));
 }
 
-export function adminSessionCookie(rawToken: string, secure = process.env.NODE_ENV === "production") {
-  const attributes = [`${ADMIN_COOKIE}=${encodeURIComponent(rawToken)}`, "Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=28800"];
+export function adminSessionCookie(rawToken: string, secure = process.env.NODE_ENV === "production", crossSite = false) {
+  const attributes = [`${ADMIN_COOKIE}=${encodeURIComponent(rawToken)}`, "Path=/", "HttpOnly", `SameSite=${crossSite ? "None" : "Lax"}`, "Max-Age=28800"];
   if (secure) attributes.push("Secure");
   return attributes.join("; ");
 }
 
-export function clearAdminSessionCookie(secure = process.env.NODE_ENV === "production") {
-  const attributes = [`${ADMIN_COOKIE}=`, "Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=0"];
+export function clearAdminSessionCookie(secure = process.env.NODE_ENV === "production", crossSite = false) {
+  const attributes = [`${ADMIN_COOKIE}=`, "Path=/", "HttpOnly", `SameSite=${crossSite ? "None" : "Lax"}`, "Max-Age=0"];
   if (secure) attributes.push("Secure");
   return attributes.join("; ");
 }
