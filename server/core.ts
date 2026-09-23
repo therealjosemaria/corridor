@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type Database from "better-sqlite3";
+import { calculateFare, farePolicy } from "./fare";
 
 export type Db = Database.Database;
 
@@ -23,6 +24,9 @@ export type RideView = {
   startedAt: string | null;
   completedAt: string | null;
   distanceMeters: number;
+  durationSeconds: number;
+  fareCents: number | null;
+  points: Array<{ latitude: number; longitude: number; accuracyMeters: number | null; speedMps: number | null; recordedAt: string }>;
   riderCanRegenerateQr: boolean;
   qrUrl: string | null;
 };
@@ -152,6 +156,7 @@ type RideRow = {
   started_at: string | null;
   completed_at: string | null;
   distance_meters: number;
+  fare_cents: number | null;
 };
 
 type PairingAttemptRow = {
@@ -171,12 +176,19 @@ function rideRow(db: Db, publicIdValue: string) {
   return db.prepare("SELECT * FROM rides WHERE public_id = ?").get(publicIdValue) as RideRow | undefined;
 }
 
-function viewForRow(db: Db, row: RideRow, rider: boolean): RideView {
+function viewForRow(db: Db, row: RideRow, rider: boolean, now = new Date()): RideView {
   const attempt = activeAttempt(db, row.id);
   let qrUrl: string | null = null;
   if (rider && row.status === "READY" && attempt?.status === "ISSUED" && !expiry(attempt.qr_expires_at)) {
     qrUrl = `/join/${encodeURIComponent(row.public_id)}?token=${encodeURIComponent("redacted")}`;
   }
+  const durationSeconds = row.started_at ? Math.max(0, Math.floor(((row.completed_at ? new Date(row.completed_at) : now).getTime() - new Date(row.started_at).getTime()) / 1000)) : 0;
+  const policyRow = db.prepare("SELECT fare_policy_id FROM rides WHERE id = ?").get(row.id) as { fare_policy_id: string };
+  const fareCents = row.status === "READY" ? null : row.fare_cents ?? calculateFare(farePolicy(db, policyRow.fare_policy_id), row.distance_meters, durationSeconds);
+  const points = db.prepare(
+    `SELECT latitude, longitude, accuracy_meters, speed_mps, recorded_at
+     FROM ride_points WHERE ride_id = ? ORDER BY recorded_at ASC, id ASC`
+  ).all(row.id) as Array<{ latitude: number; longitude: number; accuracy_meters: number | null; speed_mps: number | null; recorded_at: string }>;
   return {
     publicId: row.public_id,
     status: row.status,
@@ -185,6 +197,9 @@ function viewForRow(db: Db, row: RideRow, rider: boolean): RideView {
     startedAt: row.started_at,
     completedAt: row.completed_at,
     distanceMeters: row.distance_meters,
+    durationSeconds,
+    fareCents,
+    points: rider || row.driver_session_id ? points.map((point) => ({ latitude: point.latitude, longitude: point.longitude, accuracyMeters: point.accuracy_meters, speedMps: point.speed_mps, recordedAt: point.recorded_at })) : [],
     riderCanRegenerateQr: rider && row.status === "READY",
     qrUrl,
   };
@@ -323,7 +338,7 @@ export function getRide(db: Db, publicIdValue: string, session: Session | null) 
   const pending = activeAttempt(db, row.id);
   const isDriver = session?.role === "DRIVER" && (session.id === row.driver_session_id || session.id === pending?.driver_session_id);
   if (!isRider && !isDriver) throw new Error("RIDE_ACCESS_DENIED");
-  return viewForRow(db, row, isRider);
+  return viewForRow(db, row, isRider, new Date());
 }
 
 export function initializeCoreSchema(db: Db) {

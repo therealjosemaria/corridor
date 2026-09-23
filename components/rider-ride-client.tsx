@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import CorridorShell from "@/components/corridor-shell";
+import RideMap from "@/components/ride-map";
 import RideQr from "@/components/ride-qr";
 import { ApiError, corridorApi } from "@/lib/api-client";
 
@@ -11,6 +12,10 @@ type Ride = {
   pairingStatus: "UNPAIRED" | "PENDING" | "PAIRED" | "EXPIRED" | "INVALIDATED";
   qrUrl: string | null;
   riderCanRegenerateQr: boolean;
+  durationSeconds: number;
+  distanceMeters: number;
+  fareCents: number | null;
+  points: Array<{ latitude: number; longitude: number; accuracyMeters: number | null; speedMps: number | null; recordedAt: string }>;
 };
 
 export default function RiderRideClient({ publicId }: { publicId: string }) {
@@ -37,6 +42,52 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
     const timer = window.setInterval(() => void refresh(), 3000);
     return () => window.clearInterval(timer);
   }, [publicId, refresh]);
+
+  useEffect(() => {
+    if (ride?.status !== "ACTIVE") return;
+    if (!navigator.geolocation) {
+      setError("Location is not available in this browser. The ride can continue, but distance may not update.");
+      return;
+    }
+    let latest: GeolocationPosition | null = null;
+    const watchId = navigator.geolocation.watchPosition((position) => {
+      latest = position;
+    }, () => {
+      setError("Location permission is unavailable. The ride can continue, but distance may not update.");
+    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 });
+    const timer = window.setInterval(() => {
+      if (!latest) return;
+      const position = latest;
+      latest = null;
+      void corridorApi(`/api/rides/${encodeURIComponent(publicId)}/location`, {
+        method: "POST",
+        body: JSON.stringify({
+          clientSampleId: crypto.randomUUID(),
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracyMeters: Number.isFinite(position.coords.accuracy) ? position.coords.accuracy : null,
+          speedMps: position.coords.speed == null || !Number.isFinite(position.coords.speed) ? null : Math.max(0, position.coords.speed),
+          recordedAt: new Date(position.timestamp).toISOString(),
+        }),
+      }).then(() => refresh()).catch((reason) => {
+        if (reason instanceof ApiError && reason.code.startsWith("LOCATION_")) setMessage("A GPS sample was skipped; the ride continues.");
+      });
+    }, 10000);
+    return () => {
+      navigator.geolocation.clearWatch(watchId);
+      window.clearInterval(timer);
+    };
+  }, [publicId, refresh, ride?.status]);
+
+  function formatDuration(seconds: number) {
+    const minutes = Math.floor(seconds / 60).toString().padStart(2, "0");
+    const remainder = (seconds % 60).toString().padStart(2, "0");
+    return `${minutes}:${remainder}`;
+  }
+
+  function formatFare(cents: number | null) {
+    return cents == null ? "—" : `A$${(cents / 100).toFixed(2)}`;
+  }
 
   async function pair() {
     setBusy(true);
@@ -83,7 +134,7 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
         </section>
       ) : null}
       {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <p className="mt-6 rounded-xl bg-emerald-50 p-4 text-sm font-medium text-emerald-800">Driver paired. Waiting for them to begin.</p> : null}
-      {ride?.status === "ACTIVE" ? <section className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-700">Ride in progress</p><p className="mt-2 text-2xl font-semibold">Your meter will appear here next.</p></section> : null}
+      {ride?.status === "ACTIVE" ? <section className="mt-6"><div className="rounded-2xl border border-slate-200 bg-slate-950 p-5 text-white"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-300">Ride in progress</p><div className="mt-5 grid grid-cols-3 gap-3 text-center"><div><p className="text-2xl font-semibold tabular-nums">{formatDuration(ride.durationSeconds)}</p><p className="mt-1 text-xs text-slate-400">time</p></div><div><p className="text-2xl font-semibold tabular-nums">{(ride.distanceMeters / 1000).toFixed(2)}</p><p className="mt-1 text-xs text-slate-400">km</p></div><div><p className="text-2xl font-semibold tabular-nums">{formatFare(ride.fareCents)}</p><p className="mt-1 text-xs text-slate-400">fare</p></div></div></div><div className="mt-4"><RideMap points={ride.points} /></div></section> : null}
       {ride?.status === "READY" && ride.pairingStatus !== "PENDING" && ride.pairingStatus !== "PAIRED" ? <button className="mt-5 w-full text-sm font-medium text-slate-600 underline underline-offset-4" disabled={busy} onClick={regenerate}>QR not visible? Generate a new one</button> : null}
       {message ? <p className="mt-4 text-sm text-emerald-700">{message}</p> : null}
       {error ? <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm leading-6 text-red-800">{error}</p> : null}

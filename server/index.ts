@@ -13,6 +13,7 @@ import {
   regenerateQr,
   sessionCookie,
 } from "./core";
+import { recordLocation } from "./location";
 
 const port = Number(process.env.PORT ?? 5000);
 const frontendOrigin = process.env.CORRIDOR_FRONTEND_ORIGIN ?? "http://localhost:3000";
@@ -47,6 +48,7 @@ function errorStatus(message: string) {
   if (message.endsWith("NOT_FOUND")) return 404;
   if (message.includes("ACCESS_DENIED") || message.includes("SESSION_REQUIRED")) return 403;
   if (message.includes("INVALID") || message.includes("EXPIRED")) return 409;
+  if (message.includes("LOCATION_")) return 422;
   if (message.includes("NOT_READY") || message.includes("NOT_PAIRED") || message.includes("NOT_ALLOWED")) return 409;
   if (message.includes("NO_FARE_POLICY")) return 503;
   return 400;
@@ -133,6 +135,19 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
 
     if (req.method === "POST" && parts[3] === "begin" && parts.length === 4) {
       send(res, 200, beginRide(db, publicId, session ?? { id: "", role: "RIDER" }));
+      return;
+    }
+
+    if (req.method === "POST" && parts[3] === "location" && parts.length === 4) {
+      const body = await readJson(req);
+      send(res, 200, recordLocation(db, publicId, session ?? { id: "", role: "DRIVER" }, {
+        clientSampleId: typeof body.clientSampleId === "string" ? body.clientSampleId : "",
+        latitude: Number(body.latitude),
+        longitude: Number(body.longitude),
+        accuracyMeters: body.accuracyMeters == null ? null : Number(body.accuracyMeters),
+        speedMps: body.speedMps == null ? null : Number(body.speedMps),
+        recordedAt: typeof body.recordedAt === "string" ? body.recordedAt : "",
+      }));
       return;
     }
 

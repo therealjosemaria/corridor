@@ -4,7 +4,7 @@ This file is the working handoff for the current development cycle. It contains 
 
 ## Snapshot
 
-- Repository status: Phase 2 server/session/pairing slice implemented; GPS, metering, finalization, history, and public activity remain.
+- Repository status: Phase 3 active-meter slice implemented; finalization, history, public activity, and recovery remain.
 - GitHub access: private repository `therealjosemaria/corridor` exists; local `main` tracks `origin/main`.
 - Product stage: implementation handoff / pre-trial vertical slice.
 - Current objective: build and verify the smallest working `QR → Begin → GPS/timer/map/fare → PayID → Finalize → history/public activity` flow.
@@ -116,12 +116,9 @@ The concrete technology versions and repository layout are recorded in [`FINAL_A
 
 ### Still required before the first run
 
-- Implement the active meter, GPS ingestion/filtering, and distance accumulation.
-- Add the compact Leaflet journey-evidence map.
-- Implement configurable fare calculation and active/final fare presentation.
 - Add PayID capture/copy, finalization, history, and sanitized public activity.
 - Add recovery/outage states, process heartbeat, and `INTERRUPTED` handling.
-- Add the remaining idempotency, location, fare, and public-sanitization tests.
+- Add the remaining idempotency, finalization, public-sanitization, and recovery tests.
 - Wire Pi process supervision and the dedicated HTTPS tunnel.
 - Add a two-phone moving-vehicle test checklist.
 
@@ -131,7 +128,7 @@ The concrete technology versions and repository layout are recorded in [`FINAL_A
 
 ### Current status
 
-The product structure is sufficiently defined to continue implementation. Phase 2 now includes the direct-SQL core service, built-in Node HTTP API, guest cookies, rider/driver phone screens, and focused pairing tests. The next phase is the active meter and location pipeline.
+The product structure is sufficiently defined to continue implementation. Phase 2 provides guest sessions, QR pairing, and driver begin. Phase 3 now adds server-filtered GPS, distance accumulation, configurable fare, active meter polling, and a compact Leaflet journey map. The next phase is finalization and history/public activity.
 
 ## QR branding direction (proposed)
 
@@ -303,12 +300,11 @@ GET  /public/rides
 
 ## Next actions
 
-1. Add location ingestion, basic filtering, timer, configurable fare, and a small route map.
-2. Add PayID capture/copy, finalization, history, and sanitized public activity.
-3. Add API health/reconnecting states and restart recovery with `INTERRUPTED`.
-4. Add focused automated tests and a two-phone moving-vehicle test checklist.
-5. Wire Pi process supervision and a dedicated HTTPS tunnel.
-6. Test the complete flow, record observations, and promote only validated core changes to `AGENTS.md`.
+1. Add PayID capture/copy, finalization, history, and sanitized public activity.
+2. Add API health/reconnecting states and restart recovery with `INTERRUPTED`.
+3. Add focused automated tests and a two-phone moving-vehicle test checklist.
+4. Wire Pi process supervision and a dedicated HTTPS tunnel.
+5. Test the complete flow, record observations, and promote only validated core changes to `AGENTS.md`.
 
 ## Change log
 
@@ -319,3 +315,5 @@ GET  /public/rides
 - Finalized the phone-first split deployment architecture in [`FINAL_ARCHITECTURE.md`](FINAL_ARCHITECTURE.md).
 - Implemented Phase 2 guest sessions, ride creation, QR single-use, four-digit pairing, driver begin authorization, and phone-first rider/driver screens.
 - Verified Phase 2 with four domain tests, TypeScript, lint, production build, and a real two-client HTTP smoke test.
+- Implemented Phase 3 GPS filtering, distance accumulation, configurable fare, active meter, and Leaflet route map.
+- Verified Phase 3 with seven domain tests, TypeScript, lint, production build, and a real two-client HTTP GPS smoke test.
