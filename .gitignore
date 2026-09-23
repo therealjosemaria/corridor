@@ -3,6 +3,7 @@ node_modules/
 out/
 dist/
 coverage/
+*.tsbuildinfo
 
 data/*.db
 data/*.db-*
@@ -14,4 +15,3 @@ data/*.db-*
 
 .DS_Store
 npm-debug.log*
-

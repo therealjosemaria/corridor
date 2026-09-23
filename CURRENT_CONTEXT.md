@@ -4,10 +4,10 @@ This file is the working handoff for the current development cycle. It contains 
 
 ## Snapshot
 
-- Repository status: architecture documentation plus initial Next/TypeScript/SQLite scaffolding; the user-facing application and API service are not implemented yet.
-- GitHub access: SSH authentication verified for the account `therealjosemaria`; no repository created and no code pushed.
+- Repository status: Phase 2 server/session/pairing slice implemented; GPS, metering, finalization, history, and public activity remain.
+- GitHub access: private repository `therealjosemaria/corridor` exists; local `main` tracks `origin/main`.
 - Product stage: implementation handoff / pre-trial vertical slice.
-- Current objective: build the smallest working `QR → Begin → GPS/timer/map/fare → PayID → Finalize → history/public activity` flow.
+- Current objective: build and verify the smallest working `QR → Begin → GPS/timer/map/fare → PayID → Finalize → history/public activity` flow.
 - Deployment direction: cloud-hosted frontend/page shell plus Raspberry Pi as the always-on authoritative API/database host; public access method still needs to be wired and tested.
 - Initial trial assumption: rides average roughly five minutes and location samples are sent every ten seconds.
 - Final architecture: [`FINAL_ARCHITECTURE.md`](FINAL_ARCHITECTURE.md).
@@ -116,16 +116,14 @@ The concrete technology versions and repository layout are recorded in [`FINAL_A
 
 ### Still required before the first run
 
-- Implement the Next.js/TypeScript/Tailwind screens from the frontend reference conventions.
-- Implement the API service against the existing SQLite schema and migrations.
-- Add the QR encoder, Leaflet integration, and participant-scoped API client behavior.
-- Define the participant authorization rules: rider session creates/finalizes/sends location; paired driver session begins; public requests receive sanitized data only.
-- Implement opaque QR join tokens, pairing-code hashing/expiry/rate limits, and session cookies.
-- Implement the legal state-transition service and idempotent write behavior.
-- Implement the provisional fare policy and 15-minute `READY` expiry as configurable values.
-- Implement GPS filtering thresholds and map tile attribution.
-- Wire a local development command, Pi process supervision, and the dedicated HTTPS tunnel.
-- Add basic automated tests plus a two-phone moving-vehicle test checklist.
+- Implement the active meter, GPS ingestion/filtering, and distance accumulation.
+- Add the compact Leaflet journey-evidence map.
+- Implement configurable fare calculation and active/final fare presentation.
+- Add PayID capture/copy, finalization, history, and sanitized public activity.
+- Add recovery/outage states, process heartbeat, and `INTERRUPTED` handling.
+- Add the remaining idempotency, location, fare, and public-sanitization tests.
+- Wire Pi process supervision and the dedicated HTTPS tunnel.
+- Add a two-phone moving-vehicle test checklist.
 
 ### Deliberately deferred
 
@@ -133,7 +131,7 @@ The concrete technology versions and repository layout are recorded in [`FINAL_A
 
 ### Current status
 
-The product structure is sufficiently defined to begin implementation. Initial package, configuration, and SQLite schema scaffolding exists, but the UI, API service, tests, and process supervision are intentionally still incomplete so Luna can implement the vertical slice from the final handoff.
+The product structure is sufficiently defined to continue implementation. Phase 2 now includes the direct-SQL core service, built-in Node HTTP API, guest cookies, rider/driver phone screens, and focused pairing tests. The next phase is the active meter and location pipeline.
 
 ## QR branding direction (proposed)
 
@@ -305,20 +303,19 @@ GET  /public/rides
 
 ## Next actions
 
-1. Implement the API/session foundation against the existing SQLite schema.
-2. Implement QR creation, single-use join, four-digit pairing, and `BEGIN RIDE`.
-3. Add location ingestion, basic filtering, timer, configurable fare, and a small route map.
-4. Add PayID capture/copy, finalization, history, and sanitized public activity.
-5. Add API health/reconnecting states and restart recovery with `INTERRUPTED`.
-6. Add focused automated tests and a two-phone moving-vehicle test checklist.
-7. Wire Pi process supervision and a dedicated HTTPS tunnel.
-8. Test the complete flow, record observations, and promote only validated core changes to `AGENTS.md`.
+1. Add location ingestion, basic filtering, timer, configurable fare, and a small route map.
+2. Add PayID capture/copy, finalization, history, and sanitized public activity.
+3. Add API health/reconnecting states and restart recovery with `INTERRUPTED`.
+4. Add focused automated tests and a two-phone moving-vehicle test checklist.
+5. Wire Pi process supervision and a dedicated HTTPS tunnel.
+6. Test the complete flow, record observations, and promote only validated core changes to `AGENTS.md`.
 
 ## Change log
 
 ### 2026-09-23
 
 - Created the durable agent guide and current-context handoff.
-- Confirmed the repository has no user-facing application code yet.
 - Added initial package/configuration/SQLite scaffolding.
 - Finalized the phone-first split deployment architecture in [`FINAL_ARCHITECTURE.md`](FINAL_ARCHITECTURE.md).
+- Implemented Phase 2 guest sessions, ride creation, QR single-use, four-digit pairing, driver begin authorization, and phone-first rider/driver screens.
+- Verified Phase 2 with four domain tests, TypeScript, lint, production build, and a real two-client HTTP smoke test.

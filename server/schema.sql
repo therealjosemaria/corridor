@@ -94,6 +94,9 @@ CREATE INDEX IF NOT EXISTS idx_rides_driver ON rides(driver_session_id);
 CREATE INDEX IF NOT EXISTS idx_pairing_ride_status ON pairing_attempts(ride_id, status);
 CREATE INDEX IF NOT EXISTS idx_pairing_code_expiry ON pairing_attempts(code_expires_at);
 CREATE INDEX IF NOT EXISTS idx_points_ride_time ON ride_points(ride_id, recorded_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_pairing_one_open_per_ride
+  ON pairing_attempts(ride_id)
+  WHERE status IN ('ISSUED', 'PENDING_CODE');
 
 INSERT OR IGNORE INTO runtime_state (id) VALUES (1);
 

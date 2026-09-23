@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { openDatabase } from "../server/db";
+import {
+  beginRide,
+  createRide,
+  findSession,
+  getRide,
+  initializeCoreSchema,
+  joinRide,
+  pairRide,
+  regenerateQr,
+} from "../server/core";
+
+function harness() {
+  const directory = mkdtempSync(path.join(os.tmpdir(), "corridor-phase2-"));
+  const db = openDatabase(path.join(directory, "test.db"));
+  initializeCoreSchema(db);
+  return {
+    db,
+    close() {
+      db.close();
+      rmSync(directory, { recursive: true, force: true });
+    },
+  };
+}
+
+function qrToken(qrUrl: string) {
+  return new URL(qrUrl).searchParams.get("token") as string;
+}
+
+test("creates a fresh guest rider, READY ride, and opaque QR URL", () => {
+  const h = harness();
+  try {
+    const first = createRide(h.db, null, "https://corridor.example", new Date("2026-09-23T00:00:00.000Z"));
+    const second = createRide(h.db, findSession(h.db, first.sessionToken), "https://corridor.example", new Date("2026-09-23T00:00:01.000Z"));
+
+    assert.match(first.ride.publicId, /^RIDE-[A-Z0-9]{6}$/);
+    assert.notEqual(first.ride.publicId, second.ride.publicId);
+    assert.equal(first.ride.status, "READY");
+    assert.equal(first.ride.pairingStatus, "UNPAIRED");
+    assert.match(first.ride.qrUrl ?? "", /^https:\/\/corridor\.example\/join\/RIDE-/);
+    assert.ok(qrToken(first.ride.qrUrl ?? "").length >= 32);
+    assert.doesNotMatch(first.ride.qrUrl ?? "", /pay|code|phone/i);
+  } finally {
+    h.close();
+  }
+});
+
+test("consumes QR once, pairs only after rider code confirmation, then permits driver begin", () => {
+  const h = harness();
+  try {
+    const created = createRide(h.db, null, "https://corridor.example", new Date("2026-09-23T00:00:00.000Z"));
+    const rider = findSession(h.db, created.sessionToken);
+    assert.ok(rider);
+
+    const joined = joinRide(h.db, created.ride.publicId, qrToken(created.ride.qrUrl ?? ""), "https://corridor.example", new Date("2026-09-23T00:00:01.000Z"));
+    assert.match(joined.pairingCode, /^\d{4}$/);
+    assert.equal(joined.pairingStatus, "PENDING");
+
+    assert.throws(
+      () => joinRide(h.db, created.ride.publicId, qrToken(created.ride.qrUrl ?? ""), "https://corridor.example", new Date("2026-09-23T00:00:02.000Z")),
+      /QR_INVALID_OR_EXPIRED/,
+    );
+
+    const driver = findSession(h.db, joined.sessionToken);
+    assert.ok(driver);
+    assert.equal(getRide(h.db, created.ride.publicId, driver).pairingStatus, "PENDING");
+    assert.throws(() => beginRide(h.db, created.ride.publicId, driver), /RIDE_NOT_PAIRED/);
+
+    assert.deepEqual(pairRide(h.db, created.ride.publicId, rider, joined.pairingCode, new Date("2026-09-23T00:01:00.000Z")), {
+      publicId: created.ride.publicId,
+      pairingStatus: "PAIRED",
+    });
+    assert.equal(getRide(h.db, created.ride.publicId, driver).pairingStatus, "PAIRED");
+
+    assert.equal(beginRide(h.db, created.ride.publicId, driver, new Date("2026-09-23T00:01:01.000Z")).status, "ACTIVE");
+    assert.equal(getRide(h.db, created.ride.publicId, rider).status, "ACTIVE");
+  } finally {
+    h.close();
+  }
+});
+
+test("rejects invalid pairing codes and expires the attempt after five failures", () => {
+  const h = harness();
+  try {
+    const created = createRide(h.db, null, "https://corridor.example");
+    const rider = findSession(h.db, created.sessionToken);
+    assert.ok(rider);
+    const joined = joinRide(h.db, created.ride.publicId, qrToken(created.ride.qrUrl ?? ""), "https://corridor.example");
+    for (let i = 0; i < 5; i += 1) {
+      assert.throws(() => pairRide(h.db, created.ride.publicId, rider, "0000"), /PAIRING_CODE_INVALID/);
+    }
+    assert.throws(() => pairRide(h.db, created.ride.publicId, rider, joined.pairingCode), /PAIRING_CODE_EXPIRED/);
+    assert.equal(getRide(h.db, created.ride.publicId, rider).pairingStatus, "EXPIRED");
+  } finally {
+    h.close();
+  }
+});
+
+test("regenerating the QR invalidates the previous token and pending driver", () => {
+  const h = harness();
+  try {
+    const created = createRide(h.db, null, "https://corridor.example");
+    const rider = findSession(h.db, created.sessionToken);
+    assert.ok(rider);
+    const oldToken = qrToken(created.ride.qrUrl ?? "");
+    assert.equal(joinRide(h.db, created.ride.publicId, oldToken, "https://corridor.example").pairingStatus, "PENDING");
+
+    const regenerated = regenerateQr(h.db, created.ride.publicId, rider, "https://corridor.example");
+    assert.notEqual(qrToken(regenerated.qrUrl), oldToken);
+    assert.throws(() => joinRide(h.db, created.ride.publicId, oldToken, "https://corridor.example"), /QR_INVALID_OR_EXPIRED/);
+    assert.equal(getRide(h.db, created.ride.publicId, rider).pairingStatus, "UNPAIRED");
+  } finally {
+    h.close();
+  }
+});
+

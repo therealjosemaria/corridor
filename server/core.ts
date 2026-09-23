@@ -1,0 +1,333 @@
+import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import type Database from "better-sqlite3";
+
+export type Db = Database.Database;
+
+export type Role = "RIDER" | "DRIVER";
+export type RideStatus = "READY" | "ACTIVE" | "COMPLETED" | "INTERRUPTED" | "EXPIRED";
+export type PairingStatus = "UNPAIRED" | "PENDING" | "PAIRED" | "EXPIRED" | "INVALIDATED";
+export type PairingAttemptStatus = "ISSUED" | "PENDING_CODE" | "PAIRED" | "EXPIRED" | "INVALIDATED";
+
+export type Session = {
+  id: string;
+  role: Role;
+};
+
+export type RideView = {
+  publicId: string;
+  status: RideStatus;
+  pairingStatus: PairingStatus;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  distanceMeters: number;
+  riderCanRegenerateQr: boolean;
+  qrUrl: string | null;
+};
+
+export type CreateRideResult = {
+  sessionToken: string;
+  ride: RideView;
+};
+
+export type JoinRideResult = {
+  sessionToken: string;
+  publicId: string;
+  pairingStatus: "PENDING";
+  pairingCode: string;
+  codeExpiresAt: string;
+};
+
+const PUBLIC_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const SESSION_COOKIE = "corridor_session";
+const QR_TTL_MS = 5 * 60 * 1000;
+const CODE_TTL_MS = 5 * 60 * 1000;
+const READY_TTL_MS = 15 * 60 * 1000;
+const MAX_PAIRING_ATTEMPTS = 5;
+
+function nowIso(now = new Date()) {
+  return now.toISOString();
+}
+
+function id() {
+  return cryptoRandomUuid();
+}
+
+function cryptoRandomUuid() {
+  const bytes = randomBytes(16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+function opaqueToken() {
+  return randomBytes(32).toString("base64url");
+}
+
+function hashSecret(value: string) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function sameSecret(raw: string, storedHash: string) {
+  const actual = Buffer.from(hashSecret(raw), "hex");
+  const expected = Buffer.from(storedHash, "hex");
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+function publicId(db: Db) {
+  for (;;) {
+    const suffix = Array.from({ length: 6 }, () => PUBLIC_ALPHABET[randomInt(PUBLIC_ALPHABET.length)]).join("");
+    const candidate = `RIDE-${suffix}`;
+    const exists = db.prepare("SELECT 1 FROM rides WHERE public_id = ?").get(candidate);
+    if (!exists) return candidate;
+  }
+}
+
+function fourDigitCode() {
+  return randomInt(1000, 10000).toString();
+}
+
+function expiry(value: string | null | undefined, now = new Date()) {
+  return value ? new Date(value).getTime() <= now.getTime() : false;
+}
+
+function initializeSchema(db: Db) {
+  const schema = readFileSync(path.join(process.cwd(), "server", "schema.sql"), "utf8");
+  db.exec(schema);
+}
+
+export function sessionCookie(token: string, secure = process.env.NODE_ENV === "production") {
+  const attributes = [SESSION_COOKIE + "=" + encodeURIComponent(token), "Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=2592000"];
+  if (secure) attributes.push("Secure");
+  return attributes.join("; ");
+}
+
+export function readSessionCookie(cookieHeader: string | undefined) {
+  if (!cookieHeader) return null;
+  const pair = cookieHeader.split(";").map((item) => item.trim()).find((item) => item.startsWith(`${SESSION_COOKIE}=`));
+  return pair ? decodeURIComponent(pair.slice(SESSION_COOKIE.length + 1)) : null;
+}
+
+export function findSession(db: Db, rawToken: string | null): Session | null {
+  if (!rawToken) return null;
+  const row = db.prepare(
+    `SELECT id, role FROM guest_sessions
+     WHERE token_hash = ? AND revoked_at IS NULL
+       AND (expires_at IS NULL OR expires_at > ?)`
+  ).get(hashSecret(rawToken), nowIso()) as { id: string; role: Role } | undefined;
+  if (!row) return null;
+  db.prepare("UPDATE guest_sessions SET last_seen_at = ? WHERE id = ?").run(nowIso(), row.id);
+  return row;
+}
+
+function createSession(db: Db, role: Role, now: string) {
+  const rawToken = opaqueToken();
+  const sessionId = id();
+  db.prepare(
+    `INSERT INTO guest_sessions (id, token_hash, role, created_at, last_seen_at)
+     VALUES (?, ?, ?, ?, ?)`
+  ).run(sessionId, hashSecret(rawToken), role, now, now);
+  return { id: sessionId, rawToken };
+}
+
+function activeAttempt(db: Db, rideId: string) {
+  return db.prepare(
+    `SELECT * FROM pairing_attempts
+     WHERE ride_id = ? AND status IN ('ISSUED', 'PENDING_CODE')
+     ORDER BY qr_issued_at DESC LIMIT 1`
+  ).get(rideId) as PairingAttemptRow | undefined;
+}
+
+type RideRow = {
+  id: string;
+  public_id: string;
+  status: RideStatus;
+  pairing_status: PairingStatus;
+  rider_session_id: string;
+  driver_session_id: string | null;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+  distance_meters: number;
+};
+
+type PairingAttemptRow = {
+  id: string;
+  ride_id: string;
+  driver_session_id: string | null;
+  qr_token_hash: string;
+  qr_expires_at: string;
+  scanned_at: string | null;
+  code_hash: string | null;
+  code_expires_at: string | null;
+  failed_attempts: number;
+  status: PairingAttemptStatus;
+};
+
+function rideRow(db: Db, publicIdValue: string) {
+  return db.prepare("SELECT * FROM rides WHERE public_id = ?").get(publicIdValue) as RideRow | undefined;
+}
+
+function viewForRow(db: Db, row: RideRow, rider: boolean): RideView {
+  const attempt = activeAttempt(db, row.id);
+  let qrUrl: string | null = null;
+  if (rider && row.status === "READY" && attempt?.status === "ISSUED" && !expiry(attempt.qr_expires_at)) {
+    qrUrl = `/join/${encodeURIComponent(row.public_id)}?token=${encodeURIComponent("redacted")}`;
+  }
+  return {
+    publicId: row.public_id,
+    status: row.status,
+    pairingStatus: row.pairing_status,
+    createdAt: row.created_at,
+    startedAt: row.started_at,
+    completedAt: row.completed_at,
+    distanceMeters: row.distance_meters,
+    riderCanRegenerateQr: rider && row.status === "READY",
+    qrUrl,
+  };
+}
+
+function ensureRider(db: Db, session: Session | null, now: string) {
+  if (session?.role === "RIDER") return { session, token: null as string | null };
+  const created = createSession(db, "RIDER", now);
+  return { session: { id: created.id, role: "RIDER" as const }, token: created.rawToken };
+}
+
+export function createRide(db: Db, existingRider: Session | null, origin: string, now = new Date()): CreateRideResult {
+  const nowValue = nowIso(now);
+  const rider = ensureRider(db, existingRider, nowValue);
+  const rideId = id();
+  const publicIdValue = publicId(db);
+  const qrToken = opaqueToken();
+  const qrExpiresAt = nowIso(new Date(now.getTime() + QR_TTL_MS));
+  const farePolicy = db.prepare("SELECT id FROM fare_policies WHERE active_from <= ? AND (active_to IS NULL OR active_to > ?) ORDER BY active_from DESC LIMIT 1").get(nowValue, nowValue) as { id: string } | undefined;
+  if (!farePolicy) throw new Error("NO_FARE_POLICY");
+
+  const transaction = db.transaction(() => {
+    db.prepare(
+      `INSERT INTO rides (id, public_id, status, pairing_status, rider_session_id, fare_policy_id, created_at, last_activity_at)
+       VALUES (?, ?, 'READY', 'UNPAIRED', ?, ?, ?, ?)`
+    ).run(rideId, publicIdValue, rider.session.id, farePolicy.id, nowValue, nowValue);
+    db.prepare(
+      `INSERT INTO pairing_attempts (id, ride_id, qr_token_hash, qr_issued_at, qr_expires_at, status)
+       VALUES (?, ?, ?, ?, ?, 'ISSUED')`
+    ).run(id(), rideId, hashSecret(qrToken), nowValue, qrExpiresAt);
+  });
+  transaction();
+
+  const row = rideRow(db, publicIdValue);
+  if (!row) throw new Error("RIDE_CREATE_FAILED");
+  return {
+    sessionToken: rider.token ?? "",
+    ride: {
+      ...viewForRow(db, row, true),
+      qrUrl: `${origin.replace(/\/$/, "")}/join/${encodeURIComponent(publicIdValue)}?token=${encodeURIComponent(qrToken)}`,
+    },
+  };
+}
+
+export function joinRide(db: Db, publicIdValue: string, rawQrToken: string, origin: string, now = new Date()): JoinRideResult {
+  const nowValue = nowIso(now);
+  const row = rideRow(db, publicIdValue);
+  if (!row || row.status !== "READY") throw new Error("RIDE_NOT_READY");
+  const attempt = activeAttempt(db, row.id);
+  if (!attempt || attempt.status !== "ISSUED" || expiry(attempt.qr_expires_at, now) || !sameSecret(rawQrToken, attempt.qr_token_hash)) {
+    throw new Error("QR_INVALID_OR_EXPIRED");
+  }
+
+  const code = fourDigitCode();
+  const codeExpiresAt = nowIso(new Date(now.getTime() + CODE_TTL_MS));
+  let driver!: { id: string; rawToken: string };
+  const transaction = db.transaction(() => {
+    driver = createSession(db, "DRIVER", nowValue);
+    db.prepare(
+      `UPDATE pairing_attempts
+       SET driver_session_id = ?, scanned_at = ?, code_hash = ?, code_issued_at = ?, code_expires_at = ?, status = 'PENDING_CODE'
+       WHERE id = ? AND status = 'ISSUED'`
+    ).run(driver.id, nowValue, hashSecret(code), nowValue, codeExpiresAt, attempt.id);
+    const rideUpdate = db.prepare("UPDATE rides SET pairing_status = 'PENDING', last_activity_at = ? WHERE id = ? AND pairing_status = 'UNPAIRED'").run(nowValue, row.id);
+    if (rideUpdate.changes !== 1) throw new Error("RIDE_PAIRING_CONFLICT");
+  });
+  transaction();
+
+  return {
+    sessionToken: driver.rawToken,
+    publicId: publicIdValue,
+    pairingStatus: "PENDING",
+    pairingCode: code,
+    codeExpiresAt,
+  };
+}
+
+export function pairRide(db: Db, publicIdValue: string, rider: Session, code: string, now = new Date()) {
+  if (rider.role !== "RIDER") throw new Error("RIDER_SESSION_REQUIRED");
+  const row = rideRow(db, publicIdValue);
+  if (!row || row.rider_session_id !== rider.id) throw new Error("RIDE_ACCESS_DENIED");
+  if (row.status !== "READY") throw new Error("RIDE_NOT_READY");
+  const attempt = activeAttempt(db, row.id);
+  if (!attempt || attempt.status !== "PENDING_CODE" || !attempt.code_hash || !attempt.code_expires_at || expiry(attempt.code_expires_at, now)) {
+    throw new Error("PAIRING_CODE_EXPIRED");
+  }
+  if (!/^\d{4}$/.test(code) || !sameSecret(code, attempt.code_hash)) {
+    const failedAttempts = attempt.failed_attempts + 1;
+    db.prepare("UPDATE pairing_attempts SET failed_attempts = ?, status = CASE WHEN ? >= ? THEN 'EXPIRED' ELSE status END WHERE id = ?").run(failedAttempts, failedAttempts, MAX_PAIRING_ATTEMPTS, attempt.id);
+    if (failedAttempts >= MAX_PAIRING_ATTEMPTS) db.prepare("UPDATE rides SET pairing_status = 'EXPIRED' WHERE id = ?").run(row.id);
+    throw new Error("PAIRING_CODE_INVALID");
+  }
+
+  const nowValue = nowIso(now);
+  db.transaction(() => {
+    db.prepare("UPDATE pairing_attempts SET status = 'PAIRED', paired_at = ? WHERE id = ? AND status = 'PENDING_CODE'").run(nowValue, attempt.id);
+    db.prepare("UPDATE rides SET pairing_status = 'PAIRED', driver_session_id = ?, last_activity_at = ? WHERE id = ? AND rider_session_id = ?").run(attempt.driver_session_id, nowValue, row.id, rider.id);
+  })();
+  return { publicId: publicIdValue, pairingStatus: "PAIRED" as const };
+}
+
+export function beginRide(db: Db, publicIdValue: string, driver: Session, now = new Date()) {
+  if (driver.role !== "DRIVER") throw new Error("DRIVER_SESSION_REQUIRED");
+  const row = rideRow(db, publicIdValue);
+  const pending = row ? activeAttempt(db, row.id) : undefined;
+  if (!row || (row.driver_session_id !== driver.id && pending?.driver_session_id !== driver.id)) throw new Error("RIDE_ACCESS_DENIED");
+  if (row.pairing_status !== "PAIRED") throw new Error("RIDE_NOT_PAIRED");
+  if (row.status === "ACTIVE") return { publicId: publicIdValue, status: "ACTIVE" as const };
+  if (row.status !== "READY") throw new Error("RIDE_NOT_READY");
+  const nowValue = nowIso(now);
+  const result = db.prepare("UPDATE rides SET status = 'ACTIVE', started_at = ?, last_activity_at = ? WHERE id = ? AND status = 'READY' AND pairing_status = 'PAIRED'").run(nowValue, nowValue, row.id);
+  if (result.changes !== 1) throw new Error("RIDE_BEGIN_CONFLICT");
+  return { publicId: publicIdValue, status: "ACTIVE" as const, startedAt: nowValue };
+}
+
+export function regenerateQr(db: Db, publicIdValue: string, rider: Session, origin: string, now = new Date()) {
+  if (rider.role !== "RIDER") throw new Error("RIDER_SESSION_REQUIRED");
+  const row = rideRow(db, publicIdValue);
+  if (!row || row.rider_session_id !== rider.id) throw new Error("RIDE_ACCESS_DENIED");
+  if (row.status !== "READY") throw new Error("QR_REGENERATION_NOT_ALLOWED");
+  const token = opaqueToken();
+  const nowValue = nowIso(now);
+  const expiresAt = nowIso(new Date(now.getTime() + QR_TTL_MS));
+  db.transaction(() => {
+    db.prepare("UPDATE pairing_attempts SET status = 'INVALIDATED', invalidated_at = ? WHERE ride_id = ? AND status IN ('ISSUED', 'PENDING_CODE')").run(nowValue, row.id);
+    db.prepare("INSERT INTO pairing_attempts (id, ride_id, qr_token_hash, qr_issued_at, qr_expires_at, status) VALUES (?, ?, ?, ?, ?, 'ISSUED')").run(id(), row.id, hashSecret(token), nowValue, expiresAt);
+    db.prepare("UPDATE rides SET pairing_status = 'UNPAIRED', driver_session_id = NULL, last_activity_at = ? WHERE id = ?").run(nowValue, row.id);
+  })();
+  return { qrUrl: `${origin.replace(/\/$/, "")}/join/${encodeURIComponent(publicIdValue)}?token=${encodeURIComponent(token)}`, qrExpiresAt: expiresAt };
+}
+
+export function getRide(db: Db, publicIdValue: string, session: Session | null) {
+  const row = rideRow(db, publicIdValue);
+  if (!row) throw new Error("RIDE_NOT_FOUND");
+  const isRider = session?.role === "RIDER" && session.id === row.rider_session_id;
+  const pending = activeAttempt(db, row.id);
+  const isDriver = session?.role === "DRIVER" && (session.id === row.driver_session_id || session.id === pending?.driver_session_id);
+  if (!isRider && !isDriver) throw new Error("RIDE_ACCESS_DENIED");
+  return viewForRow(db, row, isRider);
+}
+
+export function initializeCoreSchema(db: Db) {
+  initializeSchema(db);
+}
+
+export const constants = { QR_TTL_MS, CODE_TTL_MS, READY_TTL_MS, MAX_PAIRING_ATTEMPTS };

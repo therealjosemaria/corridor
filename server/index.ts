@@ -1,0 +1,162 @@
+import http from "node:http";
+import { URL } from "node:url";
+import db from "./db";
+import {
+  beginRide,
+  createRide,
+  findSession,
+  getRide,
+  initializeCoreSchema,
+  joinRide,
+  pairRide,
+  readSessionCookie,
+  regenerateQr,
+  sessionCookie,
+} from "./core";
+
+const port = Number(process.env.PORT ?? 5000);
+const frontendOrigin = process.env.CORRIDOR_FRONTEND_ORIGIN ?? "http://localhost:3000";
+
+initializeCoreSchema(db);
+
+function requestOrigin(req: http.IncomingMessage) {
+  return process.env.CORRIDOR_PUBLIC_ORIGIN ?? req.headers.origin ?? frontendOrigin;
+}
+
+function writeCors(req: http.IncomingMessage, res: http.ServerResponse) {
+  const origin = req.headers.origin;
+  if (origin && (origin === frontendOrigin || origin === process.env.CORRIDOR_PUBLIC_ORIGIN)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+    res.setHeader("Vary", "Origin");
+  }
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+}
+
+function send(res: http.ServerResponse, status: number, body: unknown, cookie?: string) {
+  if (cookie) res.setHeader("Set-Cookie", cookie);
+  const payload = JSON.stringify(body);
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(payload);
+}
+
+function errorStatus(message: string) {
+  if (message.endsWith("NOT_FOUND")) return 404;
+  if (message.includes("ACCESS_DENIED") || message.includes("SESSION_REQUIRED")) return 403;
+  if (message.includes("INVALID") || message.includes("EXPIRED")) return 409;
+  if (message.includes("NOT_READY") || message.includes("NOT_PAIRED") || message.includes("NOT_ALLOWED")) return 409;
+  if (message.includes("NO_FARE_POLICY")) return 503;
+  return 400;
+}
+
+async function readJson(req: http.IncomingMessage) {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buffer.length;
+    if (size > 32 * 1024) throw new Error("REQUEST_TOO_LARGE");
+    chunks.push(buffer);
+  }
+  if (chunks.length === 0) return {} as Record<string, unknown>;
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
+  } catch {
+    throw new Error("INVALID_JSON");
+  }
+}
+
+function routeParts(url: URL) {
+  return url.pathname.split("/").filter(Boolean);
+}
+
+async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
+  writeCors(req, res);
+  if (req.method === "OPTIONS") {
+    res.statusCode = 204;
+    res.end();
+    return;
+  }
+
+  const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+  const parts = routeParts(url);
+
+  try {
+    if (req.method === "GET" && url.pathname === "/api/health") {
+      db.prepare("SELECT 1 AS ok").get();
+      send(res, 200, { status: "AVAILABLE", service: "corridor-api" });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/rides") {
+      const session = findSession(db, readSessionCookie(req.headers.cookie));
+      const result = createRide(db, session, requestOrigin(req));
+      send(res, 201, result, result.sessionToken ? sessionCookie(result.sessionToken) : undefined);
+      return;
+    }
+
+    if (parts[0] !== "api" || parts[1] !== "rides" || !parts[2]) {
+      send(res, 404, { error: "NOT_FOUND" });
+      return;
+    }
+
+    const publicId = decodeURIComponent(parts[2]);
+    const session = findSession(db, readSessionCookie(req.headers.cookie));
+
+    if (req.method === "GET" && parts.length === 3) {
+      send(res, 200, { ride: getRide(db, publicId, session) });
+      return;
+    }
+
+    if (req.method === "POST" && parts[3] === "join" && parts.length === 4) {
+      const token = url.searchParams.get("token");
+      if (!token) throw new Error("QR_INVALID_OR_EXPIRED");
+      const result = joinRide(db, publicId, token, requestOrigin(req));
+      send(res, 200, result, sessionCookie(result.sessionToken));
+      return;
+    }
+
+    if (req.method === "POST" && parts[3] === "pair" && parts.length === 4) {
+      const body = await readJson(req);
+      if (typeof body.code !== "string") throw new Error("PAIRING_CODE_INVALID");
+      send(res, 200, pairRide(db, publicId, session ?? { id: "", role: "DRIVER" }, body.code));
+      return;
+    }
+
+    if (req.method === "POST" && parts[3] === "regenerate-qr" && parts.length === 4) {
+      send(res, 200, regenerateQr(db, publicId, session ?? { id: "", role: "DRIVER" }, requestOrigin(req)));
+      return;
+    }
+
+    if (req.method === "POST" && parts[3] === "begin" && parts.length === 4) {
+      send(res, 200, beginRide(db, publicId, session ?? { id: "", role: "RIDER" }));
+      return;
+    }
+
+    send(res, 404, { error: "NOT_FOUND" });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "REQUEST_FAILED";
+    send(res, errorStatus(message), { error: message });
+  }
+}
+
+const server = http.createServer((req, res) => {
+  void handler(req, res);
+});
+
+server.listen(port, "0.0.0.0", () => {
+  console.log(`CORRIDOR API listening on http://0.0.0.0:${port}`);
+});
+
+function shutdown() {
+  server.close(() => {
+    db.close();
+    process.exit(0);
+  });
+}
+
+process.once("SIGINT", shutdown);
+process.once("SIGTERM", shutdown);

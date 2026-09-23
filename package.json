@@ -12,6 +12,7 @@
     "start": "next start",
     "start:api": "tsx server/index.ts",
     "db:init": "tsx server/migrate.ts",
+    "test": "tsx --test tests/**/*.test.ts",
     "lint": "eslint .",
     "format:check": "prettier . --check"
   },
