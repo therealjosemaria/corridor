@@ -14,26 +14,34 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
   const [feedback, setFeedback] = useState("");
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+  const [driverSessionReady, setDriverSessionReady] = useState(false);
 
   useEffect(() => {
-    const joined = sessionStorage.getItem(`corridor:joined:${publicId}`);
-    void corridorApi<{ ride: Ride }>(`/api/rides/${encodeURIComponent(publicId)}`)
+    const joinedCode = sessionStorage.getItem(`corridor:joined:${publicId}`);
+    if (joinedCode) {
+      setCode(joinedCode);
+      setDriverSessionReady(true);
+      return;
+    }
+    if (!token) {
+      setError("This driver session is no longer available.");
+      return;
+    }
+    let active = true;
+    void corridorApi<{ pairingCode: string }>(`/api/rides/${encodeURIComponent(publicId)}/join?token=${encodeURIComponent(token)}`, { method: "POST" })
       .then((result) => {
-        setRide(result.ride);
-        if (joined) setCode(joined);
+        if (!active) return;
+        setCode(result.pairingCode);
+        sessionStorage.setItem(`corridor:joined:${publicId}`, result.pairingCode);
+        setDriverSessionReady(true);
       })
-      .catch(() => {
-        if (!token) {
-          setError("This driver session is no longer available.");
-          return;
-        }
-        void corridorApi<{ pairingCode: string }>(`/api/rides/${encodeURIComponent(publicId)}/join?token=${encodeURIComponent(token)}`, { method: "POST" })
-          .then((result) => {
-            setCode(result.pairingCode);
-            sessionStorage.setItem(`corridor:joined:${publicId}`, result.pairingCode);
-          })
-          .catch((reason) => setError(reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE" ? "CORRIDOR is temporarily unavailable. Please try again shortly." : "This ride QR is expired or already in use."));
+      .catch((reason) => {
+        if (!active) return;
+        setError(reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE" ? "CORRIDOR is temporarily unavailable. Please try again shortly." : "This ride QR is expired or already in use.");
       });
+    return () => {
+      active = false;
+    };
   }, [publicId, token]);
 
   const refresh = useCallback(async () => {
@@ -47,10 +55,11 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
   }, [publicId]);
 
   useEffect(() => {
+    if (!driverSessionReady) return;
     void refresh();
     const timer = window.setInterval(() => void refresh(), 3000);
     return () => window.clearInterval(timer);
-  }, [publicId, refresh]);
+  }, [driverSessionReady, refresh]);
 
   async function begin() {
     setBusy(true);

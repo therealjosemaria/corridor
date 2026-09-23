@@ -9,7 +9,7 @@ This file is the working handoff for the current development cycle. It contains 
 - Product stage: implementation handoff / pre-trial vertical slice.
 - Current objective: build and verify the smallest working `QR → Begin → GPS/timer/map/fare → PayID → Finalize → history/public activity` flow.
 - Deployment direction: cloud-hosted frontend/page shell plus Raspberry Pi as the always-on authoritative API/database host; local LAN trial is configured on API port 5050.
-- Tunnel status: the Vercel build now contains the named API origin `https://corridor-api.santacruzprimero.com`, backed by Cloudflare Tunnel `corridor-api` (`49bd0031-cd0c-4f45-81f7-d30096e46779`). Pi diagnostics confirm the API is healthy on port 5050 and `cloudflared.service` is active with four registered Sydney connections and ingress to `127.0.0.1:5050`. The public hostname still fails to resolve, so the remaining issue is DNS delegation/record visibility for `santacruzprimero.com`, not application code, Vercel, or the tunnel process. Do not revert to the old Quick Tunnel URL.
+- Tunnel status: the Vercel build now contains the named API origin `https://corridor-api.santacruzprimero.com`, backed by Cloudflare Tunnel `corridor-api` (`49bd0031-cd0c-4f45-81f7-d30096e46779`). The public health endpoint, CORS preflight, authenticated history request, and QR join flow have been verified externally. The Pi service is healthy on port 5050 and the tunnel route points to `127.0.0.1:5050`. Do not revert to the old Quick Tunnel URL.
 - Initial trial assumption: rides average roughly five minutes and location samples are sent every ten seconds.
 - Final architecture: [`FINAL_ARCHITECTURE.md`](FINAL_ARCHITECTURE.md).
 - Frontend: Next.js 16.1.0, React 19.2.3, TypeScript, and Tailwind 4.x following the `sydremoapp` structure.
@@ -30,6 +30,7 @@ This file is the working handoff for the current development cycle. It contains 
 - Page hierarchy decision: Home is intentionally the exception without a blue eyebrow. Other main tabs use a blue menu-aligned eyebrow followed by a distinct black heading. Admin login presents blank username and password fields; the username is never prefilled in the UI.
 - Admin reporting decision: the dashboard's daily ride count is limited to rides completed today using `completed_at`. Its ride reports can be filtered across every ride status and sorted by created date, newest first by default.
 - Mobile session diagnosis: mobile browsers can reject the cross-site Vercel-to-Pi HttpOnly cookie even when the API request succeeds. Guest clients now retain the opaque session token returned by ride creation or QR join and send it as an authorization bearer token fallback; the server still prefers a valid cookie and enforces the same session ownership rules.
+- Driver join diagnosis: the driver page previously started ride-status polling before the QR join request had completed. The expected unauthenticated pre-join status request could therefore surface as `Connection interrupted. Reconnecting…` on the scanning device. Driver polling now starts only after QR join succeeds or an existing joined driver session is recovered from session storage.
 
 ## Frontend reference inspected
 
@@ -336,3 +337,4 @@ GET  /public/rides
 - Added automatic same-device active/ready ride recovery from the home screen and persisted the QR in local storage.
 - Installed and enabled the Pi API service on dedicated port 5050; verified localhost/LAN health and rebuilt the frontend with the LAN API origin.
 - Installed and enabled the optional Pi frontend trial service on port 3000; verified the LAN page and API are both reachable.
+- Fixed the driver QR-join/polling race that could show a false reconnecting state immediately after scanning. Lint, all 15 domain tests, and the production build pass.
