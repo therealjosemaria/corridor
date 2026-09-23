@@ -47,7 +47,7 @@ For a temporary local trial only:
 cloudflared tunnel --url http://127.0.0.1:5050
 ```
 
-Prefer a named tunnel with a stable API hostname before inviting outside testers. Set the frontend build-time variable `NEXT_PUBLIC_CORRIDOR_API_BASE_URL` to that HTTPS API hostname.
+Prefer a named tunnel with a stable API hostname before inviting outside testers. The cloud frontend's `next.config.ts` forwards its same-origin `/api/*` requests to the tunnel, keeping the tunnel hostname out of browser requests. Set the server-side deployment variable `CORRIDOR_API_PROXY_TARGET` to that HTTPS API hostname; it is intentionally not a `NEXT_PUBLIC_` variable.
 
 ## Health check
 

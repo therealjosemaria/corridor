@@ -181,6 +181,8 @@ Avoid premature work on dispatch, matching, navigation, native apps, wallets, cr
 
 The first controlled prototype uses a split availability model: the frontend/page shell may be hosted in the cloud (for example, Vercel), while the authoritative Node.js API and SQLite database run on the always-on Raspberry Pi through HTTPS tunnel access. The cloud page may remain reachable while the Pi API is down. Keep deployment-specific limits out of application logic.
 
+In a cloud deployment, browser clients use same-origin `/api/*` URLs and the Next.js deployment forwards them server-side to the named Pi tunnel hostname. This prevents a rider's device from independently resolving or connecting to the tunnel hostname. Configure that upstream as the non-public `CORRIDOR_API_PROXY_TARGET`; do not expose it as a browser build variable. The Pi remains authoritative and no Vercel function writes directly to SQLite.
+
 The application must use short HTTP requests for GPS, status, pairing, begin, and finalize operations. Do not hold one server request open for the duration of a ride. Durable ride state remains on disk/database, not process memory.
 
 When the frontend is served from a different HTTPS site than the Pi API, authenticated guest/admin cookies must be issued as `SameSite=None; Secure`. For local LAN HTTP testing, retain `SameSite=Lax` so the browser accepts the cookie. Cookie attributes are selected from the request origin; the API must allow only configured frontend origins.

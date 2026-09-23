@@ -1,4 +1,6 @@
-const apiBase = (process.env.NEXT_PUBLIC_CORRIDOR_API_BASE_URL ?? "http://localhost:5000").replace(/\/$/, "");
+// Keep browser requests same-origin. next.config.ts proxies /api to the
+// authoritative Pi API in cloud deployments.
+const apiBase = "";
 const SESSION_STORAGE_KEY = "corridor_session_token";
 
 export class ApiError extends Error {

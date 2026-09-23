@@ -56,7 +56,7 @@ Passenger/driver phones
         ▼
 Cloud frontend / Vercel-compatible Next.js deployment
         │
-        │ short HTTPS API requests through tunnel
+        │ same-origin /api/* rewrite; short HTTPS API requests
         ▼
 Cloudflare Tunnel or equivalent
         │
@@ -72,7 +72,7 @@ Rules:
 1. The Pi API and SQLite database are authoritative.
 2. The cloud frontend may render while the Pi API is down.
 3. A page being reachable does not mean the ride service is available.
-4. The frontend must call `/api/health` before server-dependent actions and show `AVAILABLE`, `DEGRADED`, or `UNAVAILABLE`.
+4. Browser clients call same-origin `/api/health` before server-dependent actions and show `AVAILABLE`, `DEGRADED`, or `UNAVAILABLE`. The cloud frontend forwards `/api/*` server-side to the tunnel, so devices do not independently resolve the tunnel hostname.
 5. No Vercel function or cloud process may write to the Pi's SQLite file directly.
 6. Ride operations are short HTTP requests. No request remains open for the duration of a ride.
 7. The tunnel should expose only the API origin and should use HTTPS, restrictive origin checks, and rate limits.

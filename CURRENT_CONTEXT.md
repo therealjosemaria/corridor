@@ -8,8 +8,8 @@ This file is the working handoff for the current development cycle. It contains 
 - GitHub access: private repository `therealjosemaria/corridor` exists; local `main` tracks `origin/main`.
 - Product stage: implementation handoff / pre-trial vertical slice.
 - Current objective: build and verify the smallest working `QR → Begin → GPS/timer/map/fare → PayID → Finalize → history/public activity` flow.
-- Deployment direction: cloud-hosted frontend/page shell plus Raspberry Pi as the always-on authoritative API/database host; local LAN trial is configured on API port 5050.
-- Tunnel status: the Vercel build now contains the named API origin `https://corridor-api.santacruzprimero.com`, backed by Cloudflare Tunnel `corridor-api` (`49bd0031-cd0c-4f45-81f7-d30096e46779`). The public health endpoint, CORS preflight, authenticated history request, and QR join flow have been verified externally. The Pi service is healthy on port 5050 and the tunnel route points to `127.0.0.1:5050`. Do not revert to the old Quick Tunnel URL.
+- Deployment direction: cloud-hosted frontend/page shell plus Raspberry Pi as the always-on authoritative API/database host; cloud browser `/api/*` calls are proxied by Next.js to the named tunnel. Local LAN trial is configured on API port 5050.
+- Tunnel status: the named API origin is `https://corridor-api.santacruzprimero.com`, backed by Cloudflare Tunnel `corridor-api` (`49bd0031-cd0c-4f45-81f7-d30096e46779`). The public health endpoint, CORS preflight, authenticated history request, and QR join flow have been verified externally. The Pi service is healthy on port 5050 and the tunnel route points to `127.0.0.1:5050`. Cloud browsers use the Vercel site's same-origin `/api/*` path, which Next.js forwards server-side to this origin; this avoids device-specific custom-host DNS failures. Do not revert to the old Quick Tunnel URL.
 - Initial trial assumption: rides average roughly five minutes and location samples are sent every ten seconds.
 - Final architecture: [`FINAL_ARCHITECTURE.md`](FINAL_ARCHITECTURE.md).
 - Frontend: Next.js 16.1.0, React 19.2.3, TypeScript, and Tailwind 4.x following the `sydremoapp` structure.
@@ -129,8 +129,8 @@ The concrete technology versions and repository layout are recorded in [`FINAL_A
 
 ### Still required before the first run
 
-- Configure the dedicated HTTPS tunnel and set the cloud frontend API origin.
-- Verify cross-origin credentials through the tunnel.
+- Configure the dedicated HTTPS tunnel and set the cloud deployment's server-side `CORRIDOR_API_PROXY_TARGET` if overriding the configured named-tunnel default.
+- Verify same-origin browser requests through the cloud proxy and tunnel.
 - Run [TRIAL_CHECKLIST.md](TRIAL_CHECKLIST.md) on two phones and record observations.
 
 ### Deliberately deferred
@@ -338,3 +338,4 @@ GET  /public/rides
 - Installed and enabled the Pi API service on dedicated port 5050; verified localhost/LAN health and rebuilt the frontend with the LAN API origin.
 - Installed and enabled the optional Pi frontend trial service on port 3000; verified the LAN page and API are both reachable.
 - Fixed the driver QR-join/polling race that could show a false reconnecting state immediately after scanning. Lint, all 15 domain tests, and the production build pass.
+- Routed cloud browser API calls through Vercel's same-origin `/api/*` rewrite to the Pi tunnel, removing device-side dependency on resolving the custom API hostname.
