@@ -1,4 +1,5 @@
 type RideMeterProps = {
+  publicId?: string;
   durationSeconds: number;
   distanceMeters: number;
   fareCents: number | null;
@@ -6,15 +7,18 @@ type RideMeterProps = {
   completed?: boolean;
 };
 
-export default function RideMeter({ durationSeconds, distanceMeters, fareCents, connectionHealthy = true, completed = false }: RideMeterProps) {
+export default function RideMeter({ publicId, durationSeconds, distanceMeters, fareCents, connectionHealthy = true, completed = false }: RideMeterProps) {
   const live = !completed && connectionHealthy;
   const status = completed ? "Ride complete" : live ? "Ride in progress" : "Trying to reconnect";
 
   return (
     <section className={`rounded-2xl border p-5 ${completed ? "border-emerald-200 bg-white text-slate-950" : "border-slate-200 bg-slate-950 text-white"}`}>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
         {!completed ? <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${live ? "animate-pulse bg-emerald-400" : "bg-red-500"}`} /> : <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-emerald-600" />}
         <p className={`text-xs font-semibold uppercase tracking-[0.16em] ${completed ? "text-emerald-700" : live ? "text-emerald-300" : "text-red-300"}`}>{status}</p>
+        </div>
+        {publicId ? <p className={`font-mono text-[11px] ${completed ? "text-slate-500" : "text-slate-400"}`}>Public ID · {publicId}</p> : null}
       </div>
       <div className="mt-5 grid grid-cols-3 gap-3 text-center">
         <Metric value={formatDuration(durationSeconds)} label="time" completed={completed} />

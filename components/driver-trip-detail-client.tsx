@@ -42,7 +42,7 @@ export default function DriverTripDetailClient({ publicId }: { publicId: string 
     <CorridorShell>
       <p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Driver</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight">Completed trip</h1>
-      {trip ? <section className="mt-6"><RideMeter durationSeconds={trip.durationSeconds} distanceMeters={trip.distanceMeters} fareCents={trip.fareCents} completed /><p className="mt-4 text-sm text-slate-600">Completed {formatRecordTime(trip.completedAt, trip.createdAt)}</p><div className="mt-4"><RideMap points={trip.points} /></div><p className="mt-4 font-mono text-xs text-slate-500">{trip.publicId}</p></section> : null}
+      {trip ? <section className="mt-6"><RideMeter publicId={trip.publicId} durationSeconds={trip.durationSeconds} distanceMeters={trip.distanceMeters} fareCents={trip.fareCents} completed /><p className="mt-4 text-sm text-slate-600">Completed {formatRecordTime(trip.completedAt, trip.createdAt)}</p><div className="mt-4"><RideMap points={trip.points} /></div></section> : null}
       {error ? <p className="mt-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-800">{error}</p> : null}
     </CorridorShell>
   );

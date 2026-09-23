@@ -50,7 +50,7 @@ export default function GlobalNavigation() {
 
       <button
         type="button"
-        className="relative z-50 inline-flex h-12 w-12 items-center justify-center rounded-full bg-slate-950 text-white shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-4 lg:hidden"
+        className="relative z-[1001] inline-flex h-12 w-12 items-center justify-center rounded-full bg-slate-950 text-white shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-4 lg:hidden"
         aria-expanded={open}
         aria-controls="mobile-navigation"
         aria-label={open ? "Close menu" : "Open menu"}
@@ -64,7 +64,7 @@ export default function GlobalNavigation() {
         </span>
       </button>
 
-      <div className={`fixed inset-0 z-40 transition-opacity duration-300 lg:hidden ${open ? "pointer-events-auto bg-slate-950/20 opacity-100" : "pointer-events-none bg-transparent opacity-0"}`} aria-hidden={!open} onClick={() => setOpen(false)}>
+      <div className={`fixed inset-0 z-[1000] transition-opacity duration-300 lg:hidden ${open ? "pointer-events-auto bg-slate-950/20 opacity-100" : "pointer-events-none bg-transparent opacity-0"}`} aria-hidden={!open} onClick={() => setOpen(false)}>
         <div
           id="mobile-navigation"
           className={`absolute inset-y-0 right-0 w-full max-w-md bg-slate-50 px-5 pb-8 pt-28 shadow-[-22px_0_55px_rgba(15,23,42,0.16)] transition-transform duration-300 ease-out ${open ? "translate-x-0" : "translate-x-full"}`}
