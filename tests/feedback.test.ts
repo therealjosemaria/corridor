@@ -58,7 +58,7 @@ test("rejects feedback on a normal active ride and rejects oversized/control con
     assert.throws(() => submitIncidentFeedback(h.db, created.ride.publicId, driver, "Not interrupted yet"), /FEEDBACK_NOT_ALLOWED/);
     promptActiveRides(h.db);
     interruptRide(h.db, created.ride.publicId, rider);
-    assert.throws(() => submitIncidentFeedback(h.db, created.ride.publicId, driver, "x".repeat(2001)), /FEEDBACK_INVALID/);
+    assert.throws(() => submitIncidentFeedback(h.db, created.ride.publicId, driver, "x".repeat(301)), /FEEDBACK_INVALID/);
     assert.throws(() => submitIncidentFeedback(h.db, created.ride.publicId, driver, "bad\u0000message"), /FEEDBACK_INVALID/);
   } finally {
     h.close();

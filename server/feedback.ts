@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Db, Session } from "./core";
 
-const MAX_FEEDBACK_LENGTH = 2000;
+const MAX_FEEDBACK_LENGTH = 300;
 
 function id() {
   return randomBytes(16).toString("hex");

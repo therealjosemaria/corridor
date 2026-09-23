@@ -120,7 +120,7 @@ The temporary MVP admin account is configured by `CORRIDOR_ADMIN_USERNAME` and `
 
 The private dashboard may show running trips, recent ride reports, calculated fares, distance, duration, pairing state, GPS-point counts, and interruption information. It must not publish the dashboard data through unauthenticated endpoints.
 
-Optional driver failure feedback is stored in a private `incident_feedback` table and shown in the admin dashboard. It is plain text only, parameterized, length-limited, and has no email field. Do not expose it publicly or store unnecessary device, IP, PayID, or identity data. The driver remains anonymous to the product while the feedback is associated with the interrupted ride for operational investigation.
+Optional driver failure feedback is stored in a private `incident_feedback` table and shown in the admin dashboard. It is plain text only, parameterized, limited to 300 characters, and has no email field. Do not expose it publicly or store unnecessary device, IP, PayID, or identity data. The driver remains anonymous to the product while the feedback is associated with the interrupted ride for operational investigation. Ride metrics, GPS points, and state details remain in their existing records and are not copied into the message.
 
 ## Failure behavior
 
