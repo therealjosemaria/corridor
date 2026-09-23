@@ -136,7 +136,7 @@ corridor/
     └── location-filter.test.ts
 ```
 
-The current repository already contains the initial package and SQLite schema scaffolding. The UI, API service, tests, and process runner remain to be implemented. The repository is private on GitHub and the local `main` branch tracks `origin/main`.
+The repository contains the phone-first UI, authoritative API, SQLite schema/service, focused tests, recovery loop, and Pi deployment handoff. Physical two-phone validation and installing the service/tunnel on the target deployment remain operational steps. The repository is private on GitHub and the local `main` branch tracks `origin/main`.
 
 ## 5. Phone-first UX contract
 
