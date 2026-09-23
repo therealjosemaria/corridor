@@ -38,9 +38,12 @@ test("creates a fresh guest rider, READY ride, and opaque QR URL", () => {
   try {
     const first = createRide(h.db, null, "https://corridor.example", new Date("2026-09-23T00:00:00.000Z"));
     const second = createRide(h.db, findSession(h.db, first.sessionToken), "https://corridor.example", new Date("2026-09-23T00:00:01.000Z"));
+    const third = createRide(h.db, null, "https://corridor.example", new Date("2026-09-23T00:00:02.000Z"));
 
     assert.match(first.ride.publicId, /^RIDE-[A-Z0-9]{6}$/);
-    assert.notEqual(first.ride.publicId, second.ride.publicId);
+    assert.equal(first.ride.publicId, second.ride.publicId);
+    assert.equal(second.existing, true);
+    assert.notEqual(first.ride.publicId, third.ride.publicId);
     assert.equal(first.ride.status, "READY");
     assert.equal(first.ride.pairingStatus, "UNPAIRED");
     assert.match(first.ride.qrUrl ?? "", /^https:\/\/corridor\.example\/join\/RIDE-/);

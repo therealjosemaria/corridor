@@ -37,6 +37,7 @@ export type RideView = {
 
 export type CreateRideResult = {
   sessionToken: string;
+  existing: boolean;
   ride: RideView;
 };
 
@@ -228,6 +229,10 @@ function ensureRider(db: Db, session: Session | null, now: string) {
 export function createRide(db: Db, existingRider: Session | null, origin: string, now = new Date()): CreateRideResult {
   const nowValue = nowIso(now);
   const rider = ensureRider(db, existingRider, nowValue);
+  const openRide = db.prepare("SELECT * FROM rides WHERE rider_session_id = ? AND status IN ('READY', 'ACTIVE') ORDER BY created_at DESC LIMIT 1").get(rider.session.id) as RideRow | undefined;
+  if (openRide) {
+    return { sessionToken: rider.token ?? "", existing: true, ride: viewForRow(db, openRide, true, now) };
+  }
   const rideId = id();
   const publicIdValue = publicId(db);
   const qrToken = opaqueToken();
@@ -251,6 +256,7 @@ export function createRide(db: Db, existingRider: Session | null, origin: string
   if (!row) throw new Error("RIDE_CREATE_FAILED");
   return {
     sessionToken: rider.token ?? "",
+    existing: false,
     ride: {
       ...viewForRow(db, row, true),
       qrUrl: `${origin.replace(/\/$/, "")}/join/${encodeURIComponent(publicIdValue)}?token=${encodeURIComponent(qrToken)}`,

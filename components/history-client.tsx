@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import CorridorShell from "@/components/corridor-shell";
 import { ApiError, corridorApi } from "@/lib/api-client";
 
@@ -16,6 +17,7 @@ export default function HistoryClient() {
 
   return (
     <CorridorShell>
+      <Link className="text-sm text-slate-500 underline" href="/">BACK TO CORRIDOR</Link>
       <p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">History</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight">My rides</h1>
       {error ? <p className="mt-6 rounded-lg bg-slate-100 p-4 text-sm leading-6 text-slate-600">{error}</p> : null}

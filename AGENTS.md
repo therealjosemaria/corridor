@@ -54,6 +54,8 @@ Use the selected MVP presentation: a conventional black-and-white QR code with t
 
 The server owns ride state. Phones are interfaces and telemetry sources, not the authoritative record. Refreshes, browser closure, intermittent connectivity, failed GPS samples, failed analytics, and failed public-feed updates must not destroy an active ride.
 
+Each rider guest session may have at most one open rider-created ride in `READY` or `ACTIVE`. Repeated taps, refreshes, or requests to begin another ride must return or continue the existing open ride. A new ride becomes available after the prior ride reaches a terminal state.
+
 Initial state machine:
 
 ```text
