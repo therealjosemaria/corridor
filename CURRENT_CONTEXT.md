@@ -319,3 +319,4 @@ GET  /public/rides
 - Implemented Phase 5 runtime heartbeat, restart recovery prompts, rider resume/interrupt actions, timeout interruption, and interrupted-ride UI.
 - Verified Phase 5 with eleven domain tests, TypeScript, lint, and production build.
 - Added Pi deployment artifacts, runtime environment template, systemd service definition, health check, and restart-recovery smoke test.
+- Fixed Leaflet to load client-only and verified all six built frontend routes serve successfully.

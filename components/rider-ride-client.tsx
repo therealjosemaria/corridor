@@ -1,10 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import CorridorShell from "@/components/corridor-shell";
-import RideMap from "@/components/ride-map";
 import RideQr from "@/components/ride-qr";
 import { ApiError, corridorApi } from "@/lib/api-client";
+
+const RideMap = dynamic(() => import("@/components/ride-map"), {
+  ssr: false,
+  loading: () => <div className="h-52 animate-pulse rounded-2xl bg-slate-100" />,
+});
 
 type Ride = {
   publicId: string;
