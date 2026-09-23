@@ -42,6 +42,7 @@ export default function HomeClient() {
 
   return (
     <>
+      <p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Home</p>
       <h1 className="text-4xl font-semibold leading-tight tracking-tight">Hop in, share the ride.</h1>
       <button className="mt-8 min-h-14 w-full rounded-xl bg-slate-950 px-5 text-base font-semibold text-white transition hover:bg-slate-800 disabled:cursor-wait disabled:opacity-60" disabled={busy} onClick={begin}>
         {busy ? "Preparing…" : existingRide ? "CONTINUE RIDE" : "BEGIN RIDE"}
