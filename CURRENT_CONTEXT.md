@@ -34,6 +34,7 @@ This file is the working handoff for the current development cycle. It contains 
 - Trial observation: server polling every three seconds made elapsed time visibly jump. Both rider and driver meters now tick locally each second from the server-issued `startedAt`, while the server remains authoritative for the completed duration and fare. Both active screens show the same journey-evidence map.
 - Finalization decision: PayID is optional. A rider may select PayID, cash, another method, or no recorded method; this records a settlement handoff preference only, never a verified payment. PayID completion provides copy-ready recipient, amount, description, and reference values for manual banking-app entry.
 - Driver history decision: after rider finalization, the driver is sent to private completed trips associated with the same guest session. The opaque session credential—not trip content—lives in browser storage/cookie; authoritative trip records remain in SQLite. Cookie access is 30 days and browser storage may persist until cleared, but history cannot be recovered after device-site data is removed without an account.
+- Guest-history display decision: rider Activity and driver Completed trips show the server-recorded completion date and time in the device's local format, with the creation time only as a fallback for legacy incomplete records.
 
 ## Frontend reference inspected
 
