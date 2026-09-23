@@ -1,4 +1,5 @@
 const apiBase = (process.env.NEXT_PUBLIC_CORRIDOR_API_BASE_URL ?? "http://localhost:5000").replace(/\/$/, "");
+const SESSION_STORAGE_KEY = "corridor_session_token";
 
 export class ApiError extends Error {
   status: number;
@@ -15,6 +16,10 @@ export class ApiError extends Error {
 export async function corridorApi<T>(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  if (typeof window !== "undefined") {
+    const sessionToken = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    if (sessionToken && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${sessionToken}`);
+  }
 
   let response: Response;
   try {
@@ -28,7 +33,10 @@ export async function corridorApi<T>(path: string, init: RequestInit = {}) {
     throw new ApiError(503, "SERVICE_UNAVAILABLE");
   }
 
-  const body = (await response.json().catch(() => ({}))) as T & { error?: string };
+  const body = (await response.json().catch(() => ({}))) as T & { error?: string; sessionToken?: unknown };
   if (!response.ok) throw new ApiError(response.status, body.error ?? "REQUEST_FAILED");
+  if (typeof window !== "undefined" && typeof body.sessionToken === "string" && body.sessionToken) {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, body.sessionToken);
+  }
   return body;
 }

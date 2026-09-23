@@ -74,6 +74,8 @@ Every ride receives a new cryptographically random internal ID and an unrelated 
 
 Use cryptographically random browser/session tokens, stored securely and associated server-side with rides. Attempt to recover an active/recent passenger session on the same device without requiring username/password authentication.
 
+Because the cloud frontend and Pi API are different sites, guest ride clients use the HttpOnly session cookie when available and may fall back to the returned opaque session token in browser storage sent as an `Authorization: Bearer` header. Never place this session token in a QR URL or public response. The server must enforce the same session and one-open-ride rules for either transport.
+
 Do not add accounts, profiles, ratings, verification, or persistent driver identity until real trial evidence justifies them.
 
 ## GPS, metering, and map

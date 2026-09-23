@@ -56,7 +56,19 @@ function writeCors(req: http.IncomingMessage, res: http.ServerResponse) {
     res.setHeader("Vary", "Origin");
   }
   res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+}
+
+function readBearerToken(req: http.IncomingMessage) {
+  const authorization = req.headers.authorization;
+  if (!authorization?.startsWith("Bearer ")) return null;
+  const token = authorization.slice("Bearer ".length).trim();
+  return token || null;
+}
+
+function guestSession(req: http.IncomingMessage) {
+  const cookieSession = findSession(db, readSessionCookie(req.headers.cookie));
+  return cookieSession ?? findSession(db, readBearerToken(req));
 }
 
 function send(res: http.ServerResponse, status: number, body: unknown, cookie?: string) {
@@ -161,7 +173,7 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
     }
 
     if (req.method === "POST" && url.pathname === "/api/rides") {
-      const session = findSession(db, readSessionCookie(req.headers.cookie));
+      const session = guestSession(req);
       const result = createRide(db, session, requestOrigin(req));
       const cookie = requestCookieOptions(req);
       send(res, 201, result, result.sessionToken ? sessionCookie(result.sessionToken, cookie.secure, cookie.crossSite) : undefined);
@@ -169,13 +181,13 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
     }
 
     if (req.method === "GET" && url.pathname === "/api/rides/history") {
-      const session = findSession(db, readSessionCookie(req.headers.cookie));
+      const session = guestSession(req);
       send(res, 200, { rides: riderHistory(db, session ?? { id: "", role: "DRIVER" }) });
       return;
     }
 
     if (req.method === "GET" && url.pathname === "/api/rides/driver-active") {
-      const session = findSession(db, readSessionCookie(req.headers.cookie));
+      const session = guestSession(req);
       send(res, 200, { ride: session?.role === "DRIVER" ? driverActiveRide(db, session) : null });
       return;
     }
@@ -186,7 +198,7 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
     }
 
     const publicId = decodeURIComponent(parts[2]);
-    const session = findSession(db, readSessionCookie(req.headers.cookie));
+    const session = guestSession(req);
 
     if (req.method === "GET" && parts.length === 3) {
       send(res, 200, { ride: getRide(db, publicId, session) });
