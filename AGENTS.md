@@ -24,6 +24,8 @@ After pairing, the driver screen shows the current calculated fare, distance, an
 
 CORRIDOR is phone-first. Design and test portrait widths around 320–430px before desktop. Use large touch targets, one-column layouts, full-width primary actions, and no hover-only or wide-screen-dependent interactions. Desktop is secondary.
 
+Global navigation is consistent across the app: desktop shows `Home`, `Activity`, `How it works`, and `Admin login` in the top header; phone widths collapse these into a hamburger button and a sliding side drawer with large touch-friendly links. Do not duplicate these navigation actions as bottom buttons on the home page; the home page keeps only its primary `BEGIN RIDE` action in the content.
+
 ## QR pairing confirmation
 
 A QR scan alone is not sufficient to pair a driver with a ride because another nearby person could scan the QR. Use a two-sided handshake: the passenger initiates the ride and shows the QR; the driver scans it and receives a one-time four-digit code; the driver tells the code to the passenger; and the passenger enters it to complete pairing.
