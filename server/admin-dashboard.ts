@@ -114,7 +114,7 @@ export function adminRideTelemetry(db: Db, publicId: string, now = new Date()) {
   ).all(ride.id, ride.id) as AdminPointRow[];
   const gpsEvents = db.prepare(
     `SELECT role, event, accuracy_meters AS accuracyMeters, created_at AS createdAt
-     FROM ride_gps_events WHERE ride_id = ? ORDER BY id DESC LIMIT 50`
+     FROM ride_gps_events WHERE ride_id = ? AND event LIKE 'READINESS_%' ORDER BY id DESC LIMIT 50`
   ).all(ride.id) as Array<{ role: "RIDER" | "DRIVER"; event: string; accuracyMeters: number | null; createdAt: string }>;
   return {
     ride: report(db, ride, now),

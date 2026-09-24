@@ -72,6 +72,8 @@ test("admin telemetry returns ordered accepted GPS points with movement deltas",
     assert.equal(telemetry.points[0].distanceDeltaMeters, 0);
     assert.ok(telemetry.points[2].distanceDeltaMeters > 90);
     assert.ok(telemetry.points[2].cumulativeDistanceMeters > 90);
+    assert.deepEqual(telemetry.gpsEvents.map((event) => event.event), ["READINESS_READY", "READINESS_READY"]);
+    assert.equal(h.db.prepare("SELECT COUNT(*) AS count FROM ride_gps_events WHERE ride_id = ? AND event = 'LOCATION_ACCEPTED'").get((h.db.prepare("SELECT id FROM rides WHERE public_id = ?").get(created.ride.publicId) as { id: string }).id).count, 0);
   } finally {
     h.close();
   }

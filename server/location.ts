@@ -62,7 +62,6 @@ export function recordLocation(db: Db, publicId: string, rider: Session, input: 
       `INSERT INTO ride_points (ride_id, client_sample_id, latitude, longitude, accuracy_meters, speed_mps, recorded_at, received_at, distance_delta_meters, cumulative_distance_meters, source)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(ride.id, input.clientSampleId, input.latitude, input.longitude, input.accuracyMeters ?? null, input.speedMps ?? null, input.recordedAt, receivedAt, distanceDelta, cumulativeDistance, input.source ?? "DIRECT");
-    db.prepare("INSERT INTO ride_gps_events (ride_id, role, event, accuracy_meters, created_at) VALUES (?, 'RIDER', 'LOCATION_ACCEPTED', ?, ?)").run(ride.id, input.accuracyMeters ?? null, receivedAt);
     db.prepare("UPDATE rides SET distance_meters = CASE WHEN distance_meters > ? THEN distance_meters ELSE ? END, last_location_at = ?, last_activity_at = ? WHERE id = ? AND status = 'ACTIVE'").run(Math.round(cumulativeDistance), Math.round(cumulativeDistance), input.recordedAt, receivedAt, ride.id);
   })();
 
@@ -106,7 +105,6 @@ export function recordDriverLocation(db: Db, publicId: string, driver: Session, 
       `INSERT INTO driver_ride_points (ride_id, client_sample_id, latitude, longitude, accuracy_meters, speed_mps, recorded_at, received_at, distance_delta_meters, cumulative_distance_meters, source)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(ride.id, input.clientSampleId, input.latitude, input.longitude, input.accuracyMeters ?? null, input.speedMps ?? null, input.recordedAt, receivedAt, distanceDelta, cumulativeDistance, input.source ?? "DIRECT");
-    db.prepare("INSERT INTO ride_gps_events (ride_id, role, event, accuracy_meters, created_at) VALUES (?, 'DRIVER', 'LOCATION_ACCEPTED', ?, ?)").run(ride.id, input.accuracyMeters ?? null, receivedAt);
     db.prepare("UPDATE rides SET distance_meters = CASE WHEN distance_meters > ? THEN distance_meters ELSE ? END, last_location_at = ?, last_activity_at = ? WHERE id = ? AND status = 'ACTIVE'").run(Math.round(cumulativeDistance), Math.round(cumulativeDistance), input.recordedAt, receivedAt, ride.id);
   })();
   console.info(JSON.stringify({ event: "gps_location", publicId, role: "DRIVER", source: input.source ?? "DIRECT", outcome: "accepted", accuracyMeters: input.accuracyMeters ?? null, distanceDeltaMeters: Math.round(distanceDelta) }));
