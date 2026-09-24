@@ -102,6 +102,8 @@ test("consumes QR once, pairs only after rider code confirmation, then permits d
     assert.ok(driver);
     assert.deepEqual(driverActiveRide(h.db, driver), { publicId: created.ride.publicId, status: "READY" });
     assert.equal(getRide(h.db, created.ride.publicId, driver).pairingStatus, "PENDING");
+    assert.equal(getRide(h.db, created.ride.publicId, driver).pairingExpiresAt, joined.codeExpiresAt);
+    assert.equal(getRide(h.db, created.ride.publicId, rider).pairingExpiresAt, joined.codeExpiresAt);
     assert.throws(() => beginRide(h.db, created.ride.publicId, driver), /RIDE_NOT_PAIRED/);
 
     assert.deepEqual(pairRide(h.db, created.ride.publicId, rider, joined.pairingCode, new Date("2026-09-23T00:01:00.000Z")), {

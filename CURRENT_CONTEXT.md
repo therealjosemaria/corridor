@@ -19,6 +19,7 @@ This file is the working handoff for the current development cycle. It contains 
 - Real-time transport: polling initially; SSE/WebSocket is not required yet.
 - Schema: [`MVP_SCHEMA.md`](MVP_SCHEMA.md) and initial [`server/schema.sql`](server/schema.sql) exist.
 - QR lifecycle: initial five-minute expiry; single-use on successful scan; rider regeneration invalidates the previous token and pending attempt; pairing code expires five minutes after scan.
+- Pairing recovery: while a four-digit code is pending, rider and driver render the same server-issued code-expiry countdown. The rider can cancel that pending pairing immediately and generate a fresh QR rather than waiting for expiry.
 - Recovery UX: after a recoverable server interruption, ask the rider whether the ride is still going. Resume only after rider confirmation; otherwise end as `INTERRUPTED` with a descriptive system-failure reason.
 - Availability UX: the cloud page may remain live while the Pi API is down; show temporary outage/reconnecting states and disable server-dependent actions instead of generating local QR/codes or stale confirmations.
 - Driver recovery UX: after pairing, the driver sees live calculated time, distance, and fare. The HttpOnly driver session cookie allows the driver page to recover the assigned READY/ACTIVE ride after refresh or revisit; the home screen exposes a continue link when that session has an open ride.

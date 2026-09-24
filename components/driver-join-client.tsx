@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import CorridorShell from "@/components/corridor-shell";
 import RideMeter from "@/components/ride-meter";
+import PairingExpiry from "@/components/pairing-expiry";
 import { useLiveDuration } from "@/components/use-live-duration";
 import { ApiError, corridorApi } from "@/lib/api-client";
 import { acknowledgeGpsSample, clearRideGpsOutbox, markGpsSampleForRetry, pendingGpsSamples, queueGpsSample, type QueuedGpsSample } from "@/lib/gps-outbox";
@@ -24,6 +25,7 @@ type Ride = {
   feedbackSubmitted: boolean;
   points: Array<{ latitude: number; longitude: number; accuracyMeters: number | null; speedMps: number | null; recordedAt: string }>;
   gpsReadiness: { rider: boolean; driver: boolean };
+  pairingExpiresAt: string | null;
 };
 
 export default function DriverJoinClient({ publicId, token, handoff = "" }: { publicId: string; token: string; handoff?: string }) {
@@ -41,6 +43,7 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
   const [gpsCheckInFlight, setGpsCheckInFlight] = useState(false);
   const [handoffBusy, setHandoffBusy] = useState(false);
   const [handoffMessage, setHandoffMessage] = useState<string | null>(null);
+  const [codeExpiresAt, setCodeExpiresAt] = useState<string | null>(null);
   const driverGpsAttempted = useRef(false);
   const displayDuration = useLiveDuration(ride?.startedAt ?? null, ride?.durationSeconds ?? 0, ride?.status === "ACTIVE" && connectionHealthy);
 
@@ -63,10 +66,11 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
       return;
     }
     let active = true;
-    void corridorApi<{ pairingCode: string }>(`/api/rides/${encodeURIComponent(publicId)}/join?token=${encodeURIComponent(token)}`, { method: "POST" })
+    void corridorApi<{ pairingCode: string; codeExpiresAt: string }>(`/api/rides/${encodeURIComponent(publicId)}/join?token=${encodeURIComponent(token)}`, { method: "POST" })
       .then((result) => {
         if (!active) return;
         setCode(result.pairingCode);
+        setCodeExpiresAt(result.codeExpiresAt);
         sessionStorage.setItem(`corridor:joined:${publicId}`, result.pairingCode);
         setDriverSessionReady(true);
       })
@@ -270,7 +274,7 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
     <CorridorShell>
       <p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Driver</p>
       {ride?.status !== "ACTIVE" ? <><h1 className="mt-3 text-3xl font-semibold tracking-tight">{header.title}</h1>{header.description ? <p className="mt-3 text-sm leading-6 text-slate-600">{header.description}</p> : null}</> : null}
-      {code && waitingForCode ? <div className="mt-8 rounded-2xl bg-slate-950 p-7 text-center text-white"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">Tell the rider</p><p className="mt-3 text-6xl font-semibold tracking-[0.28em]">{code}</p></div> : null}
+      {code && waitingForCode ? <><div className="mt-8 rounded-2xl bg-slate-950 p-7 text-center text-white"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">Tell the rider</p><p className="mt-3 text-6xl font-semibold tracking-[0.28em]">{code}</p></div><PairingExpiry expiresAt={ride?.pairingExpiresAt ?? codeExpiresAt} /></> : null}
       {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <section className="mt-8"><p className={`rounded-xl p-4 text-sm font-medium ${ride.gpsReadiness.driver && ride.gpsReadiness.rider ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>{ride.gpsReadiness.driver ? ride.gpsReadiness.rider ? "Both phones have a fresh location. You can begin." : "Your location is ready. Waiting for the rider." : gpsCheckMessage ?? "Checking location automatically…"}</p>{!ride.gpsReadiness.driver && !gpsCheckInFlight ? <button className="mt-3 min-h-11 rounded-xl border border-amber-700 px-4 text-sm font-semibold text-amber-900" onClick={() => { driverGpsAttempted.current = true; void requestRideGps(); }}>CHECK LOCATION</button> : null}<button className="mt-3 min-h-14 w-full rounded-xl bg-slate-950 px-5 text-base font-semibold text-white disabled:opacity-50" disabled={busy || !ride.gpsReadiness.driver || !ride.gpsReadiness.rider} onClick={begin}>{busy ? "Starting…" : "BEGIN RIDE"}</button></section> : null}
       {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <section className="mt-5"><button className="min-h-11 text-sm font-medium text-slate-600 underline underline-offset-4 disabled:opacity-50" disabled={handoffBusy} onClick={copyBrowserTransferLink}>{handoffBusy ? "Creating browser link…" : "Use another browser? Copy driver link"}</button>{handoffMessage ? <p className="mt-2 break-all text-sm leading-6 text-slate-600">{handoffMessage}</p> : null}</section> : null}
       {waitingForCode ? <p className="mt-6 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">Waiting for the rider to confirm the code.</p> : null}

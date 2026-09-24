@@ -35,6 +35,7 @@ export type RideView = {
   points: Array<{ latitude: number; longitude: number; accuracyMeters: number | null; speedMps: number | null; recordedAt: string }>;
   riderCanRegenerateQr: boolean;
   qrUrl: string | null;
+  pairingExpiresAt: string | null;
   gpsReadiness: { rider: boolean; driver: boolean };
 };
 
@@ -254,6 +255,7 @@ function viewForRow(db: Db, row: RideRow, rider: boolean, now = new Date()): Rid
     points: rider || row.driver_session_id ? points.map((point) => ({ latitude: point.latitude, longitude: point.longitude, accuracyMeters: point.accuracy_meters, speedMps: point.speed_mps, recordedAt: point.recorded_at })) : [],
     riderCanRegenerateQr: rider && row.status === "READY",
     qrUrl,
+    pairingExpiresAt: row.status === "READY" && row.pairing_status === "PENDING" && attempt?.status === "PENDING_CODE" ? attempt.code_expires_at : null,
     gpsReadiness: {
       rider: hasAcceptedPreflight("RIDER"),
       driver: hasAcceptedPreflight("DRIVER"),

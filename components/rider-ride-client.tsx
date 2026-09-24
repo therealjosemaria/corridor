@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import CorridorShell from "@/components/corridor-shell";
 import RideQr from "@/components/ride-qr";
 import RideMeter from "@/components/ride-meter";
+import PairingExpiry from "@/components/pairing-expiry";
 import { useLiveDuration } from "@/components/use-live-duration";
 import { useScreenWakeLock } from "@/components/use-screen-wake-lock";
 import { ApiError, corridorApi } from "@/lib/api-client";
@@ -24,6 +25,7 @@ type Ride = {
   pairingStatus: "UNPAIRED" | "PENDING" | "PAIRED" | "EXPIRED" | "INVALIDATED";
   qrUrl: string | null;
   riderCanRegenerateQr: boolean;
+  pairingExpiresAt: string | null;
   createdAt: string;
   startedAt: string | null;
   completedAt: string | null;
@@ -325,7 +327,7 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
       {ride?.status !== "ACTIVE" && ride?.status !== "COMPLETED" && !(ride?.status === "READY" && ride.pairingStatus === "PAIRED") ? <><h1 className="mt-3 text-3xl font-semibold tracking-tight">{header.title}</h1>{header.description ? <p className="mt-3 text-sm leading-6 text-slate-600">{header.description}</p> : null}</> : null}
 
       {qr && ride?.status === "READY" && ride.pairingStatus === "UNPAIRED" ? <div className="mt-6"><RideQr value={qr} /></div> : null}
-      {ride?.pairingStatus === "PENDING" ? <section className="mt-6 rounded-2xl bg-slate-100 p-5"><h2 className="text-lg font-semibold">Enter the driver code</h2><p className="mt-2 text-sm leading-6 text-slate-600">The driver should tell you the four-digit code shown on their phone.</p><input className="mt-4 h-14 w-full rounded-xl border border-slate-300 px-4 text-center text-2xl tracking-[0.5em]" inputMode="numeric" maxLength={4} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 4))} aria-label="Four-digit driver code" /><button className="mt-4 min-h-14 w-full rounded-xl bg-slate-950 px-5 font-semibold text-white disabled:opacity-50" disabled={busy || code.length !== 4} onClick={pair}>CONFIRM PAIRING</button></section> : null}
+      {ride?.pairingStatus === "PENDING" ? <section className="mt-6 rounded-2xl bg-slate-100 p-5"><h2 className="text-lg font-semibold">Enter the driver code</h2><p className="mt-2 text-sm leading-6 text-slate-600">The driver should tell you the four-digit code shown on their phone.</p><PairingExpiry expiresAt={ride.pairingExpiresAt} /><input className="mt-4 h-14 w-full rounded-xl border border-slate-300 px-4 text-center text-2xl tracking-[0.5em]" inputMode="numeric" maxLength={4} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 4))} aria-label="Four-digit driver code" /><button className="mt-4 min-h-14 w-full rounded-xl bg-slate-950 px-5 font-semibold text-white disabled:opacity-50" disabled={busy || code.length !== 4} onClick={pair}>CONFIRM PAIRING</button><button className="mt-4 min-h-11 w-full text-sm font-medium text-slate-600 underline underline-offset-4 disabled:opacity-50" disabled={busy} onClick={regenerate}>Plans changed? Cancel pairing and start again</button></section> : null}
       {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <section className={`mt-6 rounded-xl p-4 text-sm font-medium ${ride.gpsReadiness.rider ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}><p>{ride.gpsReadiness.rider ? "Location ready. Waiting for the driver to begin." : gpsCheckMessage ?? "Checking location automatically…"}</p>{!ride.gpsReadiness.rider && !gpsCheckInFlight ? <button className="mt-3 min-h-11 rounded-lg border border-amber-700 px-4 text-xs font-semibold" onClick={() => { riderGpsAttempted.current = true; void requestRideGps(); }}>CHECK LOCATION</button> : null}</section> : null}
       {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <button className="mt-5 w-full text-sm font-medium text-slate-600 underline underline-offset-4" disabled={busy} onClick={regenerate}>Use a different driver? Generate a new QR</button> : null}
       {ride?.recoveryRequired ? <section className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-amber-800">Connection interrupted</p><p className="mt-3 text-sm leading-6 text-amber-900">The server restarted while this ride was active. Is the ride still happening?</p><div className="mt-4 grid grid-cols-2 gap-3"><button className="min-h-12 rounded-xl bg-slate-950 px-3 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} onClick={resume}>RESUME RIDE</button><button className="min-h-12 rounded-xl border border-amber-700 px-3 text-sm font-semibold text-amber-900 disabled:opacity-50" disabled={busy} onClick={interrupt}>END AS INTERRUPTED</button></div></section> : null}
