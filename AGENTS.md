@@ -84,6 +84,8 @@ Rider and driver guest histories show the local completion date and time alongsi
 
 Both rider and driver browser/devices supply location. Before every ride, after pairing and before `BEGIN RIDE`, each endpoint automatically performs a GPS pre-flight: it obtains a fresh high-accuracy coordinate and sends latitude, longitude, estimated accuracy, and capture time to the server. The server validates and persists that receipt; it refuses to enable or accept `BEGIN RIDE` until both pre-flights are accepted and less than five minutes old. If the browser succeeds and the server accepts the pre-flight, no location action is shown. Only when the automatic pre-flight cannot establish readiness is an explicit Check location action shown. That action must call browser geolocation immediately in the tap handler, before asynchronous bookkeeping, to preserve Safari permission behavior. A readiness fix allows up to 100 m estimated accuracy so an indoor Safari user is not blocked by a transient coarse first fix; active-meter samples retain the stricter 50 m filtering rule. A browser may not display a permission prompt again if the user already granted or denied location; the required invariant is a fresh successful fix per ride, not a forced repeated prompt. Record the smallest useful point model:
 
+Before `ACTIVE`, the rider may abandon a paired but unstarted driver and generate a new QR. This invalidates the driver association and returns the existing ride to its QR-pairing state; it is a recovery route for a failed pre-flight, not a second open ride.
+
 ```text
 latitude, longitude, timestamp, accuracy, speed
 ```

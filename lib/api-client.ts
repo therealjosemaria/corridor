@@ -24,15 +24,20 @@ export async function corridorApi<T>(path: string, init: RequestInit = {}) {
   }
 
   let response: Response;
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 15_000);
   try {
     response = await fetch(`${apiBase}${path}`, {
       ...init,
       headers,
       credentials: "include",
       cache: "no-store",
+      signal: init.signal ?? controller.signal,
     });
   } catch {
     throw new ApiError(503, "SERVICE_UNAVAILABLE");
+  } finally {
+    window.clearTimeout(timeout);
   }
 
   const body = (await response.json().catch(() => ({}))) as T & { error?: string; sessionToken?: unknown };

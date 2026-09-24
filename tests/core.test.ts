@@ -171,3 +171,22 @@ test("regenerating the QR invalidates the previous token and pending driver", ()
     h.close();
   }
 });
+
+test("the rider can reset a paired but unstarted driver and show a new QR", () => {
+  const h = harness();
+  try {
+    const created = createRide(h.db, null, "https://corridor.example");
+    const rider = findSession(h.db, created.sessionToken);
+    assert.ok(rider);
+    const joined = joinRide(h.db, created.ride.publicId, qrToken(created.ride.qrUrl as string), "https://corridor.example");
+    const driver = findSession(h.db, joined.sessionToken);
+    assert.ok(driver);
+    pairRide(h.db, created.ride.publicId, rider, joined.pairingCode);
+    const reset = regenerateQr(h.db, created.ride.publicId, rider, "https://corridor.example");
+    assert.equal(getRide(h.db, created.ride.publicId, rider).pairingStatus, "UNPAIRED");
+    assert.throws(() => getRide(h.db, created.ride.publicId, driver), /RIDE_ACCESS_DENIED/);
+    assert.notEqual(qrToken(reset.qrUrl), qrToken(created.ride.qrUrl as string));
+  } finally {
+    h.close();
+  }
+});
