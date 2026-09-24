@@ -137,7 +137,6 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
     let active = true;
     let uploading = false;
     let flushing = false;
-    let latest: GeolocationPosition | null = null;
     const options = { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 };
     const send = async (sample: QueuedGpsSample, source: "DIRECT" | "INDEXEDDB") => {
       if (uploading) return false;
@@ -177,16 +176,12 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
           void send({ ...sample, id: crypto.randomUUID(), queuedAt: new Date().toISOString(), attempts: 0 }, "DIRECT");
         });
     };
-    const watchId = navigator.geolocation.watchPosition((position) => { latest = position; }, () => undefined, options);
-    navigator.geolocation.getCurrentPosition((position) => {
+    // A scheduled slot requests a fresh fix itself. A watch callback is not a
+    // reliable clock on mobile browsers and previously made slots disappear.
+    const captureSlot = () => navigator.geolocation.getCurrentPosition((position) => {
       if (active) queueAndFlush(position);
     }, () => undefined, options);
-    const queueLatest = () => {
-      if (!latest) return;
-      const position = latest;
-      latest = null;
-      queueAndFlush(position);
-    };
+    captureSlot();
     const cycleMs = 20_000;
     const offsetMs = 10_000;
     const startedAt = new Date(ride.startedAt ?? Date.now()).getTime();
@@ -195,13 +190,13 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
     if (delay < 250) delay += cycleMs;
     let repeatingTimer: number | null = null;
     const firstTimer = window.setTimeout(() => {
-      queueLatest();
-      repeatingTimer = window.setInterval(queueLatest, cycleMs);
+      captureSlot();
+      repeatingTimer = window.setInterval(captureSlot, cycleMs);
     }, delay);
     const onOnline = () => { void flush(); };
     window.addEventListener("online", onOnline);
     window.addEventListener("corridor-api-available", onOnline);
-    return () => { active = false; navigator.geolocation.clearWatch(watchId); window.clearTimeout(firstTimer); if (repeatingTimer != null) window.clearInterval(repeatingTimer); window.removeEventListener("online", onOnline); window.removeEventListener("corridor-api-available", onOnline); };
+    return () => { active = false; window.clearTimeout(firstTimer); if (repeatingTimer != null) window.clearInterval(repeatingTimer); window.removeEventListener("online", onOnline); window.removeEventListener("corridor-api-available", onOnline); };
   }, [publicId, refresh, ride?.startedAt, ride?.status]);
 
   useEffect(() => {

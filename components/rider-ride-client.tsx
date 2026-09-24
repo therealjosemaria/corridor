@@ -127,7 +127,6 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
     let active = true;
     let uploading = false;
     let flushing = false;
-    let latest: GeolocationPosition | null = null;
     const locationOptions = { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 };
     const locationError = () => {
       if (active) setError("Location permission is unavailable. The ride can continue, but distance may not update.");
@@ -181,18 +180,12 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
           void send({ ...sample, id: crypto.randomUUID(), queuedAt: new Date().toISOString(), attempts: 0 }, "DIRECT");
         });
     };
-    const watchId = navigator.geolocation.watchPosition((position) => {
-      latest = position;
-    }, locationError, locationOptions);
-    navigator.geolocation.getCurrentPosition((position) => {
+    // Mobile watch callbacks are opportunistic. Request a fresh fix at each
+    // assigned slot so rider/driver schedules do not silently skip samples.
+    const captureSlot = () => navigator.geolocation.getCurrentPosition((position) => {
       if (active) queueAndFlush(position);
     }, locationError, locationOptions);
-    const queueLatest = () => {
-      if (!latest) return;
-      const position = latest;
-      latest = null;
-      queueAndFlush(position);
-    };
+    captureSlot();
     const cycleMs = 20_000;
     const startedAt = new Date(ride.startedAt ?? Date.now()).getTime();
     const phase = ((Date.now() - startedAt) % cycleMs + cycleMs) % cycleMs;
@@ -200,8 +193,8 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
     if (delay < 250) delay += cycleMs;
     let repeatingTimer: number | null = null;
     const firstTimer = window.setTimeout(() => {
-      queueLatest();
-      repeatingTimer = window.setInterval(queueLatest, cycleMs);
+      captureSlot();
+      repeatingTimer = window.setInterval(captureSlot, cycleMs);
     }, delay);
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") {
@@ -216,7 +209,6 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
     window.addEventListener("corridor-api-available", onOnline);
     return () => {
       active = false;
-      navigator.geolocation.clearWatch(watchId);
       window.clearTimeout(firstTimer);
       if (repeatingTimer != null) window.clearInterval(repeatingTimer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
