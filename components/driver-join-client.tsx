@@ -218,8 +218,12 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
     try {
       await corridorApi(`/api/rides/${encodeURIComponent(publicId)}/begin`, { method: "POST" });
       await refresh();
-    } catch {
-      setError("The ride could not begin. Please try again.");
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.code === "GPS_READINESS_REQUIRED") setError("A fresh location check is required before the ride can begin. Check location again.");
+      else if (reason instanceof ApiError && reason.code === "RIDE_BEGIN_CONFLICT") setError("The ride state changed before it could begin. The page will refresh now.");
+      else if (reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE") setError("CORRIDOR is temporarily unavailable. Please try again shortly.");
+      else setError(`The ride could not begin${reason instanceof ApiError ? ` (${reason.code})` : ""}. Please try again.`);
+      void refresh();
     } finally {
       setBusy(false);
     }

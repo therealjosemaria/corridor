@@ -212,6 +212,8 @@ test("moves a paired driver to a one-time browser-transfer session and clears dr
     assert.ok(newDriver);
     assert.throws(() => getRide(h.db, created.ride.publicId, driver), /RIDE_ACCESS_DENIED/);
     assert.equal(getRide(h.db, created.ride.publicId, newDriver).gpsReadiness.driver, false);
+    recordGpsReadiness(h.db, created.ride.publicId, newDriver, "READY", 5, new Date(), readinessFix());
+    assert.equal(beginRide(h.db, created.ride.publicId, newDriver).status, "ACTIVE");
     assert.throws(() => acceptDriverHandoff(h.db, created.ride.publicId, token), /DRIVER_HANDOFF_INVALID/);
   } finally {
     h.close();
