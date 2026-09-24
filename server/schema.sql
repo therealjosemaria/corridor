@@ -96,6 +96,7 @@ CREATE TABLE IF NOT EXISTS ride_points (
   received_at TEXT NOT NULL,
   distance_delta_meters REAL NOT NULL DEFAULT 0,
   cumulative_distance_meters REAL NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'DIRECT' CHECK (source IN ('DIRECT', 'INDEXEDDB')),
   UNIQUE (ride_id, client_sample_id)
 );
 
@@ -111,6 +112,7 @@ CREATE TABLE IF NOT EXISTS driver_ride_points (
   received_at TEXT NOT NULL,
   distance_delta_meters REAL NOT NULL DEFAULT 0,
   cumulative_distance_meters REAL NOT NULL DEFAULT 0,
+  source TEXT NOT NULL DEFAULT 'DIRECT' CHECK (source IN ('DIRECT', 'INDEXEDDB')),
   UNIQUE (ride_id, client_sample_id)
 );
 

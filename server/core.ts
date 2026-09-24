@@ -118,6 +118,13 @@ function initializeSchema(db: Db) {
     db.exec("ALTER TABLE driver_ride_points ADD COLUMN distance_delta_meters REAL NOT NULL DEFAULT 0");
     db.exec("ALTER TABLE driver_ride_points ADD COLUMN cumulative_distance_meters REAL NOT NULL DEFAULT 0");
   }
+  if (driverPointColumns.length > 0 && !driverPointColumns.some((column) => column.name === "source")) {
+    db.exec("ALTER TABLE driver_ride_points ADD COLUMN source TEXT NOT NULL DEFAULT 'DIRECT'");
+  }
+  const riderPointColumns = db.prepare("PRAGMA table_info(ride_points)").all() as Array<{ name: string }>;
+  if (riderPointColumns.length > 0 && !riderPointColumns.some((column) => column.name === "source")) {
+    db.exec("ALTER TABLE ride_points ADD COLUMN source TEXT NOT NULL DEFAULT 'DIRECT'");
+  }
 }
 
 export function sessionCookie(token: string, secure = process.env.NODE_ENV === "production", crossSite = false) {

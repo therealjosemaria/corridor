@@ -60,12 +60,13 @@ test("admin telemetry returns ordered accepted GPS points with movement deltas",
     beginRide(h.db, created.ride.publicId, driver);
     recordLocation(h.db, created.ride.publicId, rider, { clientSampleId: "a", latitude: -33.8688, longitude: 151.2093, accuracyMeters: 5, recordedAt: "2026-09-23T00:00:00.000Z" });
     recordLocation(h.db, created.ride.publicId, rider, { clientSampleId: "b", latitude: -33.8688, longitude: 151.2103, accuracyMeters: 5, recordedAt: "2026-09-23T00:00:10.000Z" });
-    recordDriverLocation(h.db, created.ride.publicId, driver, { clientSampleId: "driver-a", latitude: -33.8688, longitude: 151.2093, accuracyMeters: 5, recordedAt: "2026-09-23T00:00:05.000Z" });
+    recordDriverLocation(h.db, created.ride.publicId, driver, { clientSampleId: "driver-a", latitude: -33.8688, longitude: 151.2093, accuracyMeters: 5, recordedAt: "2026-09-23T00:00:05.000Z", source: "INDEXEDDB" });
 
     const telemetry = adminRideTelemetry(h.db, created.ride.publicId, new Date("2026-09-23T00:00:20.000Z"));
     assert.equal(telemetry.ride.publicId, created.ride.publicId);
     assert.equal(telemetry.points.length, 3);
     assert.deepEqual(telemetry.points.map((point) => point.role), ["RIDER", "DRIVER", "RIDER"]);
+    assert.deepEqual(telemetry.points.map((point) => point.source), ["DIRECT", "INDEXEDDB", "DIRECT"]);
     assert.equal(telemetry.points[0].distanceDeltaMeters, 0);
     assert.ok(telemetry.points[2].distanceDeltaMeters > 90);
     assert.ok(telemetry.points[2].cumulativeDistanceMeters > 90);

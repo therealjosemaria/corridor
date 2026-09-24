@@ -6,7 +6,7 @@ import test from "node:test";
 import { openDatabase } from "../server/db";
 import { beginRide, createRide, finalizeRide, findSession, getRide, initializeCoreSchema, joinRide, pairRide, recordGpsReadiness } from "../server/core";
 import { recordLocation } from "../server/location";
-import { expireRecoveryPrompts, heartbeat, markStartup, promptActiveRides, RECOVERY_WINDOW_MS, resumeRide, interruptRide } from "../server/recovery";
+import { ACTIVE_ABANDONMENT_MS, expireAbandonedActiveRides, expireRecoveryPrompts, heartbeat, markStartup, promptActiveRides, RECOVERY_WINDOW_MS, resumeRide, interruptRide } from "../server/recovery";
 
 function harness() {
   const directory = mkdtempSync(path.join(os.tmpdir(), "corridor-recovery-"));
@@ -88,6 +88,20 @@ test("declining or timing out recovery produces terminal INTERRUPTED without a f
     promptActiveRides(h.db, secondStart);
     assert.equal(expireRecoveryPrompts(h.db, new Date(secondStart.getTime() + RECOVERY_WINDOW_MS + 1)), 1);
     assert.equal(getRide(h.db, second.publicId, second.rider).status, "INTERRUPTED");
+  } finally {
+    h.close();
+  }
+});
+
+test("keeps an active ride through a short outage but expires it after 24 hours without activity", () => {
+  const h = harness();
+  try {
+    const ride = activeRide(h);
+    const startedAt = new Date();
+    assert.equal(expireAbandonedActiveRides(h.db, new Date(startedAt.getTime() + ACTIVE_ABANDONMENT_MS - 1)), 0);
+    assert.equal(getRide(h.db, ride.publicId, ride.rider).status, "ACTIVE");
+    assert.equal(expireAbandonedActiveRides(h.db, new Date(startedAt.getTime() + ACTIVE_ABANDONMENT_MS + 1)), 1);
+    assert.equal(getRide(h.db, ride.publicId, ride.rider).status, "EXPIRED");
   } finally {
     h.close();
   }

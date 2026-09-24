@@ -7,6 +7,7 @@ import CorridorShell from "@/components/corridor-shell";
 import RideMeter from "@/components/ride-meter";
 import { useLiveDuration } from "@/components/use-live-duration";
 import { ApiError, corridorApi } from "@/lib/api-client";
+import { acknowledgeGpsSample, clearRideGpsOutbox, markGpsSampleForRetry, pendingGpsSamples, queueGpsSample, type QueuedGpsSample } from "@/lib/gps-outbox";
 
 const RideMap = dynamic(() => import("@/components/ride-map"), {
   ssr: false,
@@ -74,6 +75,7 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
       setRide(result.ride);
       setError(null);
       setConnectionHealthy(true);
+      window.dispatchEvent(new Event("corridor-api-available"));
     } catch (reason) {
       setConnectionHealthy(false);
       setError(reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE" ? "Connection interrupted. Reconnecting…" : "This ride is not available.");
@@ -120,22 +122,56 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
     if (ride?.status !== "ACTIVE" || !navigator.geolocation) return;
     let active = true;
     let uploading = false;
+    let flushing = false;
     let latest: GeolocationPosition | null = null;
     const options = { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 };
-    const submit = (position: GeolocationPosition) => {
-      if (uploading) { latest = position; return; }
+    const send = async (sample: QueuedGpsSample, source: "DIRECT" | "INDEXEDDB") => {
+      if (uploading) return false;
       uploading = true;
-      void corridorApi(`/api/rides/${encodeURIComponent(publicId)}/location`, { method: "POST", body: JSON.stringify({ clientSampleId: crypto.randomUUID(), latitude: position.coords.latitude, longitude: position.coords.longitude, accuracyMeters: Number.isFinite(position.coords.accuracy) ? position.coords.accuracy : null, speedMps: position.coords.speed == null || !Number.isFinite(position.coords.speed) ? null : Math.max(0, position.coords.speed), recordedAt: new Date(position.timestamp).toISOString() }) }).then(() => { if (active) void refresh(); }).finally(() => { uploading = false; });
+      try {
+        await corridorApi(`/api/rides/${encodeURIComponent(publicId)}/location`, { method: "POST", body: JSON.stringify({ clientSampleId: sample.clientSampleId, latitude: sample.latitude, longitude: sample.longitude, accuracyMeters: sample.accuracyMeters, speedMps: sample.speedMps, recordedAt: sample.recordedAt, source }) });
+        await acknowledgeGpsSample(sample.id).catch(() => undefined);
+        if (active) void refresh();
+        return true;
+      } catch (reason) {
+        if (reason instanceof ApiError && reason.code.startsWith("LOCATION_")) {
+          await acknowledgeGpsSample(sample.id).catch(() => undefined);
+          if (active) setError("A GPS sample was skipped; the ride continues.");
+        } else await markGpsSampleForRetry(sample).catch(() => undefined);
+        return false;
+      } finally {
+        uploading = false;
+      }
+    };
+    const flush = async () => {
+      if (flushing || uploading) return;
+      flushing = true;
+      try {
+        for (const sample of await pendingGpsSamples(publicId, "DRIVER")) {
+          if (!await send(sample, sample.attempts > 0 ? "INDEXEDDB" : "DIRECT")) break;
+        }
+      } finally {
+        flushing = false;
+      }
+    };
+    const queueAndFlush = (position: GeolocationPosition) => {
+      const sample = { publicId, role: "DRIVER" as const, clientSampleId: crypto.randomUUID(), latitude: position.coords.latitude, longitude: position.coords.longitude, accuracyMeters: Number.isFinite(position.coords.accuracy) ? position.coords.accuracy : null, speedMps: position.coords.speed == null || !Number.isFinite(position.coords.speed) ? null : Math.max(0, position.coords.speed), recordedAt: new Date(position.timestamp).toISOString() };
+      void queueGpsSample(sample)
+        .then(() => flush())
+        .catch(() => {
+          if (active) setError("GPS could not be saved locally; retrying when possible.");
+          void send({ ...sample, id: crypto.randomUUID(), queuedAt: new Date().toISOString(), attempts: 0 }, "DIRECT");
+        });
     };
     const watchId = navigator.geolocation.watchPosition((position) => { latest = position; }, () => undefined, options);
     navigator.geolocation.getCurrentPosition((position) => {
-      if (active) submit(position);
+      if (active) queueAndFlush(position);
     }, () => undefined, options);
-    const flush = () => {
+    const queueLatest = () => {
       if (!latest) return;
       const position = latest;
       latest = null;
-      submit(position);
+      queueAndFlush(position);
     };
     const cycleMs = 20_000;
     const offsetMs = 10_000;
@@ -145,11 +181,19 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
     if (delay < 250) delay += cycleMs;
     let repeatingTimer: number | null = null;
     const firstTimer = window.setTimeout(() => {
-      flush();
-      repeatingTimer = window.setInterval(flush, cycleMs);
+      queueLatest();
+      repeatingTimer = window.setInterval(queueLatest, cycleMs);
     }, delay);
-    return () => { active = false; navigator.geolocation.clearWatch(watchId); window.clearTimeout(firstTimer); if (repeatingTimer != null) window.clearInterval(repeatingTimer); };
+    const onOnline = () => { void flush(); };
+    window.addEventListener("online", onOnline);
+    window.addEventListener("corridor-api-available", onOnline);
+    return () => { active = false; navigator.geolocation.clearWatch(watchId); window.clearTimeout(firstTimer); if (repeatingTimer != null) window.clearInterval(repeatingTimer); window.removeEventListener("online", onOnline); window.removeEventListener("corridor-api-available", onOnline); };
   }, [publicId, refresh, ride?.startedAt, ride?.status]);
+
+  useEffect(() => {
+    const status = ride?.status;
+    if (status && ["COMPLETED", "INTERRUPTED", "EXPIRED"].includes(status)) void clearRideGpsOutbox(publicId, "DRIVER").catch(() => undefined);
+  }, [publicId, ride?.status]);
 
   useEffect(() => {
     if (ride?.status === "COMPLETED") router.replace("/history");

@@ -24,7 +24,7 @@ import type { SettlementMethod } from "./core";
 import { recordDriverLocation, recordLocation } from "./location";
 import { submitIncidentFeedback } from "./feedback";
 import { publicActivity } from "./public-activity";
-import { expireReadyRides, expireRecoveryPrompts, heartbeat, interruptRide, markStartup, promptActiveRides, resumeRide } from "./recovery";
+import { expireAbandonedActiveRides, expireReadyRides, expireRecoveryPrompts, heartbeat, interruptRide, markStartup, promptActiveRides, resumeRide } from "./recovery";
 
 const port = Number(process.env.PORT ?? 5000);
 const frontendOrigin = process.env.CORRIDOR_FRONTEND_ORIGIN ?? "http://localhost:3000";
@@ -34,10 +34,12 @@ initializeAdminUser(db);
 markStartup(db);
 promptActiveRides(db);
 expireReadyRides(db);
+expireAbandonedActiveRides(db);
 const recoveryTimer = setInterval(() => {
   heartbeat(db);
   expireRecoveryPrompts(db);
   expireReadyRides(db);
+  expireAbandonedActiveRides(db);
 }, 10000);
 
 function requestOrigin(req: http.IncomingMessage) {
@@ -267,6 +269,7 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
         accuracyMeters: body.accuracyMeters == null ? null : Number(body.accuracyMeters),
         speedMps: body.speedMps == null ? null : Number(body.speedMps),
         recordedAt: typeof body.recordedAt === "string" ? body.recordedAt : "",
+        source: body.source === "INDEXEDDB" ? "INDEXEDDB" as const : "DIRECT" as const,
       };
       const currentSession = session ?? { id: "", role: "DRIVER" as const };
       send(res, 200, currentSession.role === "DRIVER" ? recordDriverLocation(db, publicId, currentSession, input) : recordLocation(db, publicId, currentSession, input));

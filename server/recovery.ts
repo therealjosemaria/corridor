@@ -1,6 +1,7 @@
 import type { Db, Session } from "./core";
 
 export const RECOVERY_WINDOW_MS = 60 * 1000;
+export const ACTIVE_ABANDONMENT_MS = 24 * 60 * 60 * 1000;
 
 function iso(now: Date) {
   return now.toISOString();
@@ -30,6 +31,16 @@ export function expireReadyRides(db: Db, now = new Date()) {
   const cutoff = new Date(now.getTime() - 15 * 60 * 1000).toISOString();
   const nowValue = iso(now);
   return db.prepare("UPDATE rides SET status = 'EXPIRED', expired_at = ?, expiry_reason = 'READY_TIMEOUT', last_activity_at = ? WHERE status = 'READY' AND created_at < ?").run(nowValue, nowValue, cutoff).changes;
+}
+
+/** An active ride may survive a short reception outage, but not indefinitely. */
+export function expireAbandonedActiveRides(db: Db, now = new Date(), windowMs = ACTIVE_ABANDONMENT_MS) {
+  const cutoff = new Date(now.getTime() - windowMs).toISOString();
+  const nowValue = iso(now);
+  return db.prepare(
+    `UPDATE rides SET status = 'EXPIRED', expired_at = ?, expiry_reason = 'ABANDONED', last_activity_at = ?
+     WHERE status = 'ACTIVE' AND last_activity_at < ?`
+  ).run(nowValue, nowValue, cutoff).changes;
 }
 
 export function expireRecoveryPrompts(db: Db, now = new Date(), windowMs = RECOVERY_WINDOW_MS) {

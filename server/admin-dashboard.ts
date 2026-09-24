@@ -29,6 +29,7 @@ type AdminPointRow = {
   received_at: string;
   distance_delta_meters: number;
   cumulative_distance_meters: number;
+  source: "DIRECT" | "INDEXEDDB";
 };
 
 function durationSeconds(ride: AdminRideRow, now: Date) {
@@ -103,11 +104,11 @@ export function adminRideTelemetry(db: Db, publicId: string, now = new Date()) {
   const points = db.prepare(
     `SELECT * FROM (
        SELECT 'RIDER' AS role, latitude, longitude, accuracy_meters, speed_mps, recorded_at, received_at,
-              distance_delta_meters, cumulative_distance_meters
+              distance_delta_meters, cumulative_distance_meters, source
        FROM ride_points WHERE ride_id = ?
        UNION ALL
        SELECT 'DRIVER' AS role, latitude, longitude, accuracy_meters, speed_mps, recorded_at, received_at,
-              distance_delta_meters, cumulative_distance_meters
+              distance_delta_meters, cumulative_distance_meters, source
        FROM driver_ride_points WHERE ride_id = ?
      ) ORDER BY recorded_at DESC LIMIT 200`
   ).all(ride.id, ride.id) as AdminPointRow[];
@@ -127,6 +128,7 @@ export function adminRideTelemetry(db: Db, publicId: string, now = new Date()) {
       receivedAt: point.received_at,
       distanceDeltaMeters: point.distance_delta_meters,
       cumulativeDistanceMeters: point.cumulative_distance_meters,
+      source: point.source,
     })),
     gpsEvents,
   };
