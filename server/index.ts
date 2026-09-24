@@ -256,7 +256,8 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
       const body = await readJson(req);
       const status = body.status;
       if (typeof status !== "string" || !(["REQUESTED", "READY", "DENIED", "UNAVAILABLE", "TIMEOUT", "ERROR"] as const).includes(status as never)) throw new Error("GPS_READINESS_INVALID");
-      send(res, 200, recordGpsReadiness(db, publicId, session ?? { id: "", role: "RIDER" }, status as Parameters<typeof recordGpsReadiness>[3], body.accuracyMeters == null ? null : Number(body.accuracyMeters)));
+      const fix = status === "READY" ? { latitude: Number(body.latitude), longitude: Number(body.longitude), recordedAt: typeof body.recordedAt === "string" ? body.recordedAt : "" } : null;
+      send(res, 200, recordGpsReadiness(db, publicId, session ?? { id: "", role: "RIDER" }, status as Parameters<typeof recordGpsReadiness>[3], body.accuracyMeters == null ? null : Number(body.accuracyMeters), new Date(), fix));
       return;
     }
 

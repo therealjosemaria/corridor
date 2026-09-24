@@ -102,7 +102,7 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
     void corridorApi(`/api/rides/${encodeURIComponent(publicId)}/gps-readiness`, { method: "POST", body: JSON.stringify({ status: "REQUESTED" }) }).catch(() => undefined);
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        void corridorApi(`/api/rides/${encodeURIComponent(publicId)}/gps-readiness`, { method: "POST", body: JSON.stringify({ status: "READY", accuracyMeters: position.coords.accuracy }) })
+        void corridorApi(`/api/rides/${encodeURIComponent(publicId)}/gps-readiness`, { method: "POST", body: JSON.stringify({ status: "READY", accuracyMeters: position.coords.accuracy, latitude: position.coords.latitude, longitude: position.coords.longitude, recordedAt: new Date(position.timestamp).toISOString() }) })
           .then(() => { setGpsCheckMessage("Location ready."); return refresh(); })
           .catch((reason) => setGpsCheckMessage(reason instanceof ApiError && reason.code === "LOCATION_ACCURACY_REJECTED" ? "Location is not accurate enough yet. Move near a window or outdoors, then try again." : "Location could not be confirmed. Try again."))
           .finally(() => setGpsCheckInFlight(false));

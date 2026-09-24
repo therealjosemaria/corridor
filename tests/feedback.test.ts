@@ -6,6 +6,8 @@ import test from "node:test";
 import { submitIncidentFeedback } from "../server/feedback";
 import { openDatabase } from "../server/db";
 import { beginRide, createRide, findSession, initializeCoreSchema, joinRide, pairRide, recordGpsReadiness } from "../server/core";
+
+const readinessFix = () => ({ latitude: -33.87, longitude: 151.21, recordedAt: new Date().toISOString() });
 import { interruptRide, promptActiveRides } from "../server/recovery";
 
 function harness() {
@@ -29,8 +31,8 @@ test("stores one plain-text driver feedback message only after an interrupted ri
     const driver = findSession(h.db, joined.sessionToken);
     assert.ok(driver);
     pairRide(h.db, created.ride.publicId, rider, joined.pairingCode);
-    recordGpsReadiness(h.db, created.ride.publicId, rider, "READY", 5);
-    recordGpsReadiness(h.db, created.ride.publicId, driver, "READY", 5);
+    recordGpsReadiness(h.db, created.ride.publicId, rider, "READY", 5, new Date(), readinessFix());
+    recordGpsReadiness(h.db, created.ride.publicId, driver, "READY", 5, new Date(), readinessFix());
     beginRide(h.db, created.ride.publicId, driver);
     promptActiveRides(h.db);
     interruptRide(h.db, created.ride.publicId, rider);
@@ -56,8 +58,8 @@ test("rejects feedback on a normal active ride and rejects oversized/control con
     const driver = findSession(h.db, joined.sessionToken);
     assert.ok(driver);
     pairRide(h.db, created.ride.publicId, rider, joined.pairingCode);
-    recordGpsReadiness(h.db, created.ride.publicId, rider, "READY", 5);
-    recordGpsReadiness(h.db, created.ride.publicId, driver, "READY", 5);
+    recordGpsReadiness(h.db, created.ride.publicId, rider, "READY", 5, new Date(), readinessFix());
+    recordGpsReadiness(h.db, created.ride.publicId, driver, "READY", 5, new Date(), readinessFix());
     beginRide(h.db, created.ride.publicId, driver);
     assert.throws(() => submitIncidentFeedback(h.db, created.ride.publicId, driver, "Not interrupted yet"), /FEEDBACK_NOT_ALLOWED/);
     promptActiveRides(h.db);

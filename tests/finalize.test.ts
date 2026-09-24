@@ -5,6 +5,8 @@ import path from "node:path";
 import test from "node:test";
 import { openDatabase } from "../server/db";
 import { beginRide, createRide, finalizeRide, findSession, getRide, initializeCoreSchema, joinRide, pairRide, recordGpsReadiness } from "../server/core";
+
+const readinessFix = () => ({ latitude: -33.87, longitude: 151.21, recordedAt: new Date().toISOString() });
 import { publicActivity } from "../server/public-activity";
 import { recordLocation } from "../server/location";
 
@@ -33,8 +35,8 @@ function activeRide(h: ReturnType<typeof harness>) {
   pairRide(h.db, created.ride.publicId, rider, joined.pairingCode);
   const driver = findSession(h.db, joined.sessionToken);
   assert.ok(driver);
-  recordGpsReadiness(h.db, created.ride.publicId, rider, "READY", 5);
-  recordGpsReadiness(h.db, created.ride.publicId, driver, "READY", 5);
+  recordGpsReadiness(h.db, created.ride.publicId, rider, "READY", 5, new Date(), readinessFix());
+  recordGpsReadiness(h.db, created.ride.publicId, driver, "READY", 5, new Date(), readinessFix());
   beginRide(h.db, created.ride.publicId, driver);
   return { publicId: created.ride.publicId, rider, driver };
 }

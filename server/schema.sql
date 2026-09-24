@@ -122,6 +122,10 @@ CREATE TABLE IF NOT EXISTS ride_gps_readiness (
   role TEXT NOT NULL CHECK (role IN ('RIDER', 'DRIVER')),
   status TEXT NOT NULL CHECK (status IN ('REQUESTED', 'READY', 'DENIED', 'UNAVAILABLE', 'TIMEOUT', 'ERROR')),
   accuracy_meters REAL,
+  latitude REAL,
+  longitude REAL,
+  recorded_at TEXT,
+  received_at TEXT,
   checked_at TEXT NOT NULL,
   PRIMARY KEY (ride_id, session_id)
 );

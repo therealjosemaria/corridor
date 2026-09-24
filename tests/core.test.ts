@@ -36,9 +36,13 @@ function qrToken(qrUrl: string) {
   return new URL(qrUrl).searchParams.get("token") as string;
 }
 
+function readinessFix(now = new Date()) {
+  return { latitude: -33.87, longitude: 151.21, recordedAt: now.toISOString() };
+}
+
 function readyBoth(db: ReturnType<typeof openDatabase>, publicId: string, rider: NonNullable<ReturnType<typeof findSession>>, driver: NonNullable<ReturnType<typeof findSession>>, now = new Date()) {
-  recordGpsReadiness(db, publicId, rider, "READY", 5, now);
-  recordGpsReadiness(db, publicId, driver, "READY", 5, now);
+  recordGpsReadiness(db, publicId, rider, "READY", 5, now, readinessFix(now));
+  recordGpsReadiness(db, publicId, driver, "READY", 5, now, readinessFix(now));
 }
 
 test("creates a fresh guest rider, READY ride, and opaque QR URL", () => {
@@ -68,8 +72,9 @@ test("accepts a usable fresh GPS readiness fix while rejecting very imprecise fi
     const created = createRide(h.db, null, "https://corridor.example");
     const rider = findSession(h.db, created.sessionToken);
     assert.ok(rider);
-    assert.equal(recordGpsReadiness(h.db, created.ride.publicId, rider, "READY", 75).status, "READY");
-    assert.throws(() => recordGpsReadiness(h.db, created.ride.publicId, rider, "READY", 101), /LOCATION_ACCURACY_REJECTED/);
+    assert.throws(() => recordGpsReadiness(h.db, created.ride.publicId, rider, "READY", 5), /GPS_PREFLIGHT_REQUIRED/);
+    assert.equal(recordGpsReadiness(h.db, created.ride.publicId, rider, "READY", 75, new Date(), readinessFix()).status, "READY");
+    assert.throws(() => recordGpsReadiness(h.db, created.ride.publicId, rider, "READY", 101, new Date(), readinessFix()), /LOCATION_ACCURACY_REJECTED/);
   } finally {
     h.close();
   }

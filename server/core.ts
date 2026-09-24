@@ -125,6 +125,11 @@ function initializeSchema(db: Db) {
   if (riderPointColumns.length > 0 && !riderPointColumns.some((column) => column.name === "source")) {
     db.exec("ALTER TABLE ride_points ADD COLUMN source TEXT NOT NULL DEFAULT 'DIRECT'");
   }
+  const readinessColumns = db.prepare("PRAGMA table_info(ride_gps_readiness)").all() as Array<{ name: string }>;
+  for (const column of ["latitude REAL", "longitude REAL", "recorded_at TEXT", "received_at TEXT"]) {
+    const name = column.split(" ")[0];
+    if (readinessColumns.length > 0 && !readinessColumns.some((existing) => existing.name === name)) db.exec(`ALTER TABLE ride_gps_readiness ADD COLUMN ${column}`);
+  }
 }
 
 export function sessionCookie(token: string, secure = process.env.NODE_ENV === "production", crossSite = false) {
@@ -255,21 +260,27 @@ function viewForRow(db: Db, row: RideRow, rider: boolean, now = new Date()): Rid
 
 export type GpsReadinessStatus = "REQUESTED" | "READY" | "DENIED" | "UNAVAILABLE" | "TIMEOUT" | "ERROR";
 const MAX_READINESS_ACCURACY_METERS = 100;
+type GpsReadinessFix = { latitude: number; longitude: number; recordedAt: string };
 
-export function recordGpsReadiness(db: Db, publicIdValue: string, session: Session, status: GpsReadinessStatus, accuracyMeters: number | null = null, now = new Date()) {
+export function recordGpsReadiness(db: Db, publicIdValue: string, session: Session, status: GpsReadinessStatus, accuracyMeters: number | null = null, now = new Date(), fix: GpsReadinessFix | null = null) {
   const row = rideRow(db, publicIdValue);
   if (!row) throw new Error("RIDE_NOT_FOUND");
   const ownsRide = session.role === "RIDER" ? row.rider_session_id === session.id : row.driver_session_id === session.id;
   if (!ownsRide) throw new Error("RIDE_ACCESS_DENIED");
   if (row.status !== "READY") throw new Error("GPS_READINESS_NOT_ALLOWED");
   if (accuracyMeters != null && (!Number.isFinite(accuracyMeters) || accuracyMeters < 0 || accuracyMeters > MAX_READINESS_ACCURACY_METERS)) throw new Error("LOCATION_ACCURACY_REJECTED");
+  if (status === "READY") {
+    if (!fix || !Number.isFinite(fix.latitude) || fix.latitude < -90 || fix.latitude > 90 || !Number.isFinite(fix.longitude) || fix.longitude < -180 || fix.longitude > 180 || Number.isNaN(new Date(fix.recordedAt).getTime())) throw new Error("GPS_PREFLIGHT_REQUIRED");
+    if (Math.abs(now.getTime() - new Date(fix.recordedAt).getTime()) > 2 * 60 * 1000) throw new Error("GPS_PREFLIGHT_STALE");
+  }
   const checkedAt = nowIso(now);
+  const receivedAt = status === "READY" ? checkedAt : null;
   db.transaction(() => {
     db.prepare(
-      `INSERT INTO ride_gps_readiness (ride_id, session_id, role, status, accuracy_meters, checked_at)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(ride_id, session_id) DO UPDATE SET status = excluded.status, accuracy_meters = excluded.accuracy_meters, checked_at = excluded.checked_at`
-    ).run(row.id, session.id, session.role, status, accuracyMeters, checkedAt);
+      `INSERT INTO ride_gps_readiness (ride_id, session_id, role, status, accuracy_meters, latitude, longitude, recorded_at, received_at, checked_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(ride_id, session_id) DO UPDATE SET status = excluded.status, accuracy_meters = excluded.accuracy_meters, latitude = excluded.latitude, longitude = excluded.longitude, recorded_at = excluded.recorded_at, received_at = excluded.received_at, checked_at = excluded.checked_at`
+    ).run(row.id, session.id, session.role, status, accuracyMeters, fix?.latitude ?? null, fix?.longitude ?? null, fix?.recordedAt ?? null, receivedAt, checkedAt);
     db.prepare(`INSERT INTO ride_gps_events (ride_id, role, event, accuracy_meters, created_at) VALUES (?, ?, ?, ?, ?)`).run(row.id, session.role, `READINESS_${status}`, accuracyMeters, checkedAt);
   })();
   console.info(JSON.stringify({ event: "gps_readiness", publicId: publicIdValue, role: session.role, status, accuracyMeters }));
@@ -383,9 +394,9 @@ export function beginRide(db: Db, publicIdValue: string, driver: Session, now = 
   const pending = row ? activeAttempt(db, row.id) : undefined;
   if (!row || (row.driver_session_id !== driver.id && pending?.driver_session_id !== driver.id)) throw new Error("RIDE_ACCESS_DENIED");
   if (row.pairing_status !== "PAIRED") throw new Error("RIDE_NOT_PAIRED");
-  const ready = db.prepare(`SELECT role, status, checked_at FROM ride_gps_readiness WHERE ride_id = ?`).all(row.id) as Array<{ role: Role; status: string; checked_at: string }>;
+  const ready = db.prepare(`SELECT role, status, checked_at, latitude, longitude, recorded_at, received_at FROM ride_gps_readiness WHERE ride_id = ?`).all(row.id) as Array<{ role: Role; status: string; checked_at: string; latitude: number | null; longitude: number | null; recorded_at: string | null; received_at: string | null }>;
   const freshAfter = now.getTime() - 5 * 60 * 1000;
-  const hasFreshReady = (role: Role) => ready.some((item) => item.role === role && item.status === "READY" && new Date(item.checked_at).getTime() >= freshAfter);
+  const hasFreshReady = (role: Role) => ready.some((item) => item.role === role && item.status === "READY" && item.latitude != null && item.longitude != null && item.recorded_at != null && item.received_at != null && new Date(item.checked_at).getTime() >= freshAfter);
   if (!hasFreshReady("RIDER") || !hasFreshReady("DRIVER")) throw new Error("GPS_READINESS_REQUIRED");
   if (row.status === "ACTIVE") return { publicId: publicIdValue, status: "ACTIVE" as const };
   if (row.status !== "READY") throw new Error("RIDE_NOT_READY");
