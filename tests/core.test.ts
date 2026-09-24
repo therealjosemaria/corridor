@@ -15,6 +15,7 @@ import {
   initializeCoreSchema,
   joinRide,
   pairRide,
+  recordGpsReadiness,
   regenerateQr,
 } from "../server/core";
 
@@ -33,6 +34,11 @@ function harness() {
 
 function qrToken(qrUrl: string) {
   return new URL(qrUrl).searchParams.get("token") as string;
+}
+
+function readyBoth(db: ReturnType<typeof openDatabase>, publicId: string, rider: NonNullable<ReturnType<typeof findSession>>, driver: NonNullable<ReturnType<typeof findSession>>, now = new Date()) {
+  recordGpsReadiness(db, publicId, rider, "READY", 5, now);
+  recordGpsReadiness(db, publicId, driver, "READY", 5, now);
 }
 
 test("creates a fresh guest rider, READY ride, and opaque QR URL", () => {
@@ -83,7 +89,8 @@ test("consumes QR once, pairs only after rider code confirmation, then permits d
       pairingStatus: "PAIRED",
     });
     assert.equal(getRide(h.db, created.ride.publicId, driver).pairingStatus, "PAIRED");
-
+    assert.throws(() => beginRide(h.db, created.ride.publicId, driver, new Date("2026-09-23T00:01:01.000Z")), /GPS_READINESS_REQUIRED/);
+    readyBoth(h.db, created.ride.publicId, rider, driver, new Date("2026-09-23T00:01:00.000Z"));
     assert.equal(beginRide(h.db, created.ride.publicId, driver, new Date("2026-09-23T00:01:01.000Z")).status, "ACTIVE");
     assert.deepEqual(driverActiveRide(h.db, driver), { publicId: created.ride.publicId, status: "ACTIVE" });
     assert.equal(getRide(h.db, created.ride.publicId, rider).status, "ACTIVE");
@@ -102,6 +109,7 @@ test("keeps completed driver trips private to the driver guest session", () => {
     const driver = findSession(h.db, joined.sessionToken);
     assert.ok(driver);
     pairRide(h.db, created.ride.publicId, rider, joined.pairingCode, new Date("2026-09-23T00:00:02.000Z"));
+    readyBoth(h.db, created.ride.publicId, rider, driver, new Date("2026-09-23T00:00:02.000Z"));
     beginRide(h.db, created.ride.publicId, driver, new Date("2026-09-23T00:00:03.000Z"));
     finalizeRide(h.db, created.ride.publicId, rider, "", "CASH", new Date("2026-09-23T00:05:03.000Z"));
     assert.equal(driverHistory(h.db, driver).length, 1);

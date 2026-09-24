@@ -6,7 +6,7 @@ import test from "node:test";
 import { adminDashboard, adminRideTelemetry } from "../server/admin-dashboard";
 import { findAdminSession, initializeAdminUser, loginAdmin } from "../server/admin-auth";
 import { openDatabase } from "../server/db";
-import { beginRide, createRide, findSession, initializeCoreSchema, joinRide, pairRide } from "../server/core";
+import { beginRide, createRide, findSession, initializeCoreSchema, joinRide, pairRide, recordGpsReadiness } from "../server/core";
 import { recordLocation } from "../server/location";
 
 function harness() {
@@ -55,6 +55,8 @@ test("admin telemetry returns ordered accepted GPS points with movement deltas",
     pairRide(h.db, created.ride.publicId, rider, joined.pairingCode);
     const driver = findSession(h.db, joined.sessionToken);
     assert.ok(driver);
+    recordGpsReadiness(h.db, created.ride.publicId, rider, "READY", 5);
+    recordGpsReadiness(h.db, created.ride.publicId, driver, "READY", 5);
     beginRide(h.db, created.ride.publicId, driver);
     recordLocation(h.db, created.ride.publicId, rider, { clientSampleId: "a", latitude: -33.8688, longitude: 151.2093, accuracyMeters: 5, recordedAt: "2026-09-23T00:00:00.000Z" });
     recordLocation(h.db, created.ride.publicId, rider, { clientSampleId: "b", latitude: -33.8688, longitude: 151.2103, accuracyMeters: 5, recordedAt: "2026-09-23T00:00:10.000Z" });

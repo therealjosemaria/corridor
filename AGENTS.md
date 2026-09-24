@@ -82,7 +82,7 @@ Rider and driver guest histories show the local completion date and time alongsi
 
 ## GPS, metering, and map
 
-The browser/device supplies location. The map only visualizes it. Record the smallest useful point model:
+Both rider and driver browser/devices supply location. Before every ride, after pairing and before `BEGIN RIDE`, both endpoints must obtain a fresh high-accuracy browser location fix and report readiness to the server. The server refuses to begin until both checks are `READY` and less than five minutes old. A browser may not display a permission prompt again if the user already granted or denied location; the required invariant is a fresh successful fix per ride, not a forced repeated prompt. Record the smallest useful point model:
 
 ```text
 latitude, longitude, timestamp, accuracy, speed
@@ -90,7 +90,7 @@ latitude, longitude, timestamp, accuracy, speed
 
 The browser's optional GPS-reported speed is retained as telemetry and corroborating evidence, but is not required for distance or fare calculation. Distance is calculated from accepted coordinate checkpoints and timestamps; submitted speed must never be treated as the authoritative meter.
 
-While `ACTIVE`, periodically send samples to the server. Apply basic filtering: reject clearly inaccurate samples and physically impossible jumps, then accumulate distance between accepted points. Do not make sophisticated map matching a prerequisite. The ride screen is a digital meter first: status, elapsed time, distance, fare, then a small journey-evidence map.
+While `ACTIVE`, both endpoints periodically send samples to the server. Their schedules are staggered from the server-issued start time: rider at 0/20/40 seconds and driver at 10/30/50 seconds of each minute. Apply basic filtering: reject clearly inaccurate samples and physically impossible jumps, then accumulate distance within each device trace. Never add rider and driver distance together; it would charge the same road twice. The meter retains the furthest accepted cumulative trace so the driver can cover a rider-location failure. The map prefers rider points and falls back to driver points when no rider points exist. Do not make sophisticated map matching a prerequisite. The ride screen is a digital meter first: status, elapsed time, distance, fare, then a small journey-evidence map.
 
 For the first physical trial, use a roughly 10-second location-sampling interval and optimize for short rides of approximately five minutes. Treat these as starting parameters to measure, not permanent product rules.
 

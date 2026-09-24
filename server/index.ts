@@ -15,12 +15,13 @@ import {
   joinRide,
   pairRide,
   readSessionCookie,
+  recordGpsReadiness,
   regenerateQr,
   sessionCookie,
   riderHistory,
 } from "./core";
 import type { SettlementMethod } from "./core";
-import { recordLocation } from "./location";
+import { recordDriverLocation, recordLocation } from "./location";
 import { submitIncidentFeedback } from "./feedback";
 import { publicActivity } from "./public-activity";
 import { expireReadyRides, expireRecoveryPrompts, heartbeat, interruptRide, markStartup, promptActiveRides, resumeRide } from "./recovery";
@@ -86,7 +87,7 @@ function errorStatus(message: string) {
   if (message === "ADMIN_LOGIN_INVALID") return 401;
   if (message.endsWith("NOT_FOUND")) return 404;
   if (message.includes("ACCESS_DENIED") || message.includes("SESSION_REQUIRED")) return 403;
-  if (message.includes("INVALID") || message.includes("EXPIRED")) return 409;
+  if (message.includes("INVALID") || message.includes("EXPIRED") || message.includes("GPS_READINESS")) return 409;
   if (message.includes("LOCATION_")) return 422;
   if (message.includes("NOT_READY") || message.includes("NOT_PAIRED") || message.includes("NOT_ALLOWED")) return 409;
   if (message.includes("NO_FARE_POLICY")) return 503;
@@ -249,16 +250,26 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
       return;
     }
 
+    if (req.method === "POST" && parts[3] === "gps-readiness" && parts.length === 4) {
+      const body = await readJson(req);
+      const status = body.status;
+      if (typeof status !== "string" || !(["REQUESTED", "READY", "DENIED", "UNAVAILABLE", "TIMEOUT", "ERROR"] as const).includes(status as never)) throw new Error("GPS_READINESS_INVALID");
+      send(res, 200, recordGpsReadiness(db, publicId, session ?? { id: "", role: "RIDER" }, status as Parameters<typeof recordGpsReadiness>[3], body.accuracyMeters == null ? null : Number(body.accuracyMeters)));
+      return;
+    }
+
     if (req.method === "POST" && parts[3] === "location" && parts.length === 4) {
       const body = await readJson(req);
-      send(res, 200, recordLocation(db, publicId, session ?? { id: "", role: "DRIVER" }, {
+      const input = {
         clientSampleId: typeof body.clientSampleId === "string" ? body.clientSampleId : "",
         latitude: Number(body.latitude),
         longitude: Number(body.longitude),
         accuracyMeters: body.accuracyMeters == null ? null : Number(body.accuracyMeters),
         speedMps: body.speedMps == null ? null : Number(body.speedMps),
         recordedAt: typeof body.recordedAt === "string" ? body.recordedAt : "",
-      }));
+      };
+      const currentSession = session ?? { id: "", role: "DRIVER" as const };
+      send(res, 200, currentSession.role === "DRIVER" ? recordDriverLocation(db, publicId, currentSession, input) : recordLocation(db, publicId, currentSession, input));
       return;
     }
 

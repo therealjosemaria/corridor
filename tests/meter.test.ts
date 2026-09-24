@@ -4,9 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { openDatabase } from "../server/db";
-import { beginRide, createRide, findSession, initializeCoreSchema, joinRide, pairRide } from "../server/core";
+import { beginRide, createRide, findSession, getRide, initializeCoreSchema, joinRide, pairRide, recordGpsReadiness } from "../server/core";
 import { calculateFare, farePolicy } from "../server/fare";
-import { locationLimits, recordLocation } from "../server/location";
+import { locationLimits, recordDriverLocation, recordLocation } from "../server/location";
 
 function harness() {
   const directory = mkdtempSync(path.join(os.tmpdir(), "corridor-meter-"));
@@ -33,8 +33,10 @@ function activeRide(h: ReturnType<typeof harness>) {
   pairRide(h.db, created.ride.publicId, rider, joined.pairingCode);
   const driver = findSession(h.db, joined.sessionToken);
   assert.ok(driver);
+  recordGpsReadiness(h.db, created.ride.publicId, rider, "READY", 5);
+  recordGpsReadiness(h.db, created.ride.publicId, driver, "READY", 5);
   beginRide(h.db, created.ride.publicId, driver);
-  return { publicId: created.ride.publicId, rider };
+  return { publicId: created.ride.publicId, rider, driver };
 }
 
 test("calculates configurable fare in integer cents and applies the minimum", () => {
@@ -87,6 +89,23 @@ test("accepts valid GPS points, accumulates distance, and is idempotent", () => 
   }
 });
 
+test("uses the driver trace when rider GPS is absent without double-counting both phones", () => {
+  const h = harness();
+  try {
+    const ride = activeRide(h);
+    recordDriverLocation(h.db, ride.publicId, ride.driver, {
+      clientSampleId: "driver-1", latitude: -33.8688, longitude: 151.2093, accuracyMeters: 5, recordedAt: "2026-09-23T00:00:00.000Z",
+    }, new Date("2026-09-23T00:00:01.000Z"));
+    const second = recordDriverLocation(h.db, ride.publicId, ride.driver, {
+      clientSampleId: "driver-2", latitude: -33.8688, longitude: 151.2103, accuracyMeters: 5, recordedAt: "2026-09-23T00:00:10.000Z",
+    }, new Date("2026-09-23T00:00:11.000Z"));
+    assert.ok(second.distanceMeters > 90 && second.distanceMeters < 120);
+    assert.ok(getRide(h.db, ride.publicId, ride.rider).distanceMeters > 90);
+  } finally {
+    h.close();
+  }
+});
+
 test("rejects poor accuracy and physically impossible jumps", () => {
   const h = harness();
   try {
@@ -117,4 +136,3 @@ test("rejects poor accuracy and physically impossible jumps", () => {
     h.close();
   }
 });
-

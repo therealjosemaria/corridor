@@ -35,6 +35,7 @@ export type RideView = {
   points: Array<{ latitude: number; longitude: number; accuracyMeters: number | null; speedMps: number | null; recordedAt: string }>;
   riderCanRegenerateQr: boolean;
   qrUrl: string | null;
+  gpsReadiness: { rider: boolean; driver: boolean };
 };
 
 export type CreateRideResult = {
@@ -111,6 +112,11 @@ function initializeSchema(db: Db) {
   const rideColumns = db.prepare("PRAGMA table_info(rides)").all() as Array<{ name: string }>;
   if (!rideColumns.some((column) => column.name === "settlement_method")) {
     db.exec("ALTER TABLE rides ADD COLUMN settlement_method TEXT NOT NULL DEFAULT 'NOT_RECORDED'");
+  }
+  const driverPointColumns = db.prepare("PRAGMA table_info(driver_ride_points)").all() as Array<{ name: string }>;
+  if (driverPointColumns.length > 0 && !driverPointColumns.some((column) => column.name === "distance_delta_meters")) {
+    db.exec("ALTER TABLE driver_ride_points ADD COLUMN distance_delta_meters REAL NOT NULL DEFAULT 0");
+    db.exec("ALTER TABLE driver_ride_points ADD COLUMN cumulative_distance_meters REAL NOT NULL DEFAULT 0");
   }
 }
 
@@ -202,10 +208,18 @@ function viewForRow(db: Db, row: RideRow, rider: boolean, now = new Date()): Rid
   const durationSeconds = row.duration_seconds ?? (row.started_at ? Math.max(0, Math.floor(((row.completed_at ? new Date(row.completed_at) : now).getTime() - new Date(row.started_at).getTime()) / 1000)) : 0);
   const policyRow = db.prepare("SELECT fare_policy_id FROM rides WHERE id = ?").get(row.id) as { fare_policy_id: string };
   const fareCents = row.status === "ACTIVE" ? calculateFare(farePolicy(db, policyRow.fare_policy_id), row.distance_meters, durationSeconds) : row.status === "COMPLETED" ? row.fare_cents : null;
-  const points = db.prepare(
+  const riderPoints = db.prepare(
     `SELECT latitude, longitude, accuracy_meters, speed_mps, recorded_at
      FROM ride_points WHERE ride_id = ? ORDER BY recorded_at ASC, id ASC`
   ).all(row.id) as Array<{ latitude: number; longitude: number; accuracy_meters: number | null; speed_mps: number | null; recorded_at: string }>;
+  const driverPoints = db.prepare(
+    `SELECT latitude, longitude, accuracy_meters, speed_mps, recorded_at
+     FROM driver_ride_points WHERE ride_id = ? ORDER BY recorded_at ASC, id ASC`
+  ).all(row.id) as Array<{ latitude: number; longitude: number; accuracy_meters: number | null; speed_mps: number | null; recorded_at: string }>;
+  const points = riderPoints.length > 0 ? riderPoints : driverPoints;
+  const readiness = db.prepare(
+    `SELECT role, status FROM ride_gps_readiness WHERE ride_id = ?`
+  ).all(row.id) as Array<{ role: Role; status: string }>;
   const feedback = db.prepare("SELECT 1 FROM incident_feedback WHERE ride_id = ? LIMIT 1").get(row.id);
   return {
     publicId: row.public_id,
@@ -225,7 +239,33 @@ function viewForRow(db: Db, row: RideRow, rider: boolean, now = new Date()): Rid
     points: rider || row.driver_session_id ? points.map((point) => ({ latitude: point.latitude, longitude: point.longitude, accuracyMeters: point.accuracy_meters, speedMps: point.speed_mps, recordedAt: point.recorded_at })) : [],
     riderCanRegenerateQr: rider && row.status === "READY",
     qrUrl,
+    gpsReadiness: {
+      rider: readiness.some((item) => item.role === "RIDER" && item.status === "READY"),
+      driver: readiness.some((item) => item.role === "DRIVER" && item.status === "READY"),
+    },
   };
+}
+
+export type GpsReadinessStatus = "REQUESTED" | "READY" | "DENIED" | "UNAVAILABLE" | "TIMEOUT" | "ERROR";
+
+export function recordGpsReadiness(db: Db, publicIdValue: string, session: Session, status: GpsReadinessStatus, accuracyMeters: number | null = null, now = new Date()) {
+  const row = rideRow(db, publicIdValue);
+  if (!row) throw new Error("RIDE_NOT_FOUND");
+  const ownsRide = session.role === "RIDER" ? row.rider_session_id === session.id : row.driver_session_id === session.id;
+  if (!ownsRide) throw new Error("RIDE_ACCESS_DENIED");
+  if (row.status !== "READY") throw new Error("GPS_READINESS_NOT_ALLOWED");
+  if (accuracyMeters != null && (!Number.isFinite(accuracyMeters) || accuracyMeters < 0 || accuracyMeters > 50)) throw new Error("LOCATION_ACCURACY_REJECTED");
+  const checkedAt = nowIso(now);
+  db.transaction(() => {
+    db.prepare(
+      `INSERT INTO ride_gps_readiness (ride_id, session_id, role, status, accuracy_meters, checked_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(ride_id, session_id) DO UPDATE SET status = excluded.status, accuracy_meters = excluded.accuracy_meters, checked_at = excluded.checked_at`
+    ).run(row.id, session.id, session.role, status, accuracyMeters, checkedAt);
+    db.prepare(`INSERT INTO ride_gps_events (ride_id, role, event, accuracy_meters, created_at) VALUES (?, ?, ?, ?, ?)`).run(row.id, session.role, `READINESS_${status}`, accuracyMeters, checkedAt);
+  })();
+  console.info(JSON.stringify({ event: "gps_readiness", publicId: publicIdValue, role: session.role, status, accuracyMeters }));
+  return { role: session.role, status, checkedAt };
 }
 
 function ensureRider(db: Db, session: Session | null, now: string) {
@@ -335,6 +375,10 @@ export function beginRide(db: Db, publicIdValue: string, driver: Session, now = 
   const pending = row ? activeAttempt(db, row.id) : undefined;
   if (!row || (row.driver_session_id !== driver.id && pending?.driver_session_id !== driver.id)) throw new Error("RIDE_ACCESS_DENIED");
   if (row.pairing_status !== "PAIRED") throw new Error("RIDE_NOT_PAIRED");
+  const ready = db.prepare(`SELECT role, status, checked_at FROM ride_gps_readiness WHERE ride_id = ?`).all(row.id) as Array<{ role: Role; status: string; checked_at: string }>;
+  const freshAfter = now.getTime() - 5 * 60 * 1000;
+  const hasFreshReady = (role: Role) => ready.some((item) => item.role === role && item.status === "READY" && new Date(item.checked_at).getTime() >= freshAfter);
+  if (!hasFreshReady("RIDER") || !hasFreshReady("DRIVER")) throw new Error("GPS_READINESS_REQUIRED");
   if (row.status === "ACTIVE") return { publicId: publicIdValue, status: "ACTIVE" as const };
   if (row.status !== "READY") throw new Error("RIDE_NOT_READY");
   const nowValue = nowIso(now);

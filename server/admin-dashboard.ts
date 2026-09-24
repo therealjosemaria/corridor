@@ -104,6 +104,10 @@ export function adminRideTelemetry(db: Db, publicId: string, now = new Date()) {
             distance_delta_meters, cumulative_distance_meters
      FROM ride_points WHERE ride_id = ? ORDER BY recorded_at DESC LIMIT 200`
   ).all(ride.id) as AdminPointRow[];
+  const gpsEvents = db.prepare(
+    `SELECT role, event, accuracy_meters AS accuracyMeters, created_at AS createdAt
+     FROM ride_gps_events WHERE ride_id = ? ORDER BY id DESC LIMIT 50`
+  ).all(ride.id) as Array<{ role: "RIDER" | "DRIVER"; event: string; accuracyMeters: number | null; createdAt: string }>;
   return {
     ride: report(db, ride, now),
     points: points.reverse().map((point) => ({
@@ -116,5 +120,6 @@ export function adminRideTelemetry(db: Db, publicId: string, now = new Date()) {
       distanceDeltaMeters: point.distance_delta_meters,
       cumulativeDistanceMeters: point.cumulative_distance_meters,
     })),
+    gpsEvents,
   };
 }
