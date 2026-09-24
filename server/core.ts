@@ -231,8 +231,10 @@ function viewForRow(db: Db, row: RideRow, rider: boolean, now = new Date()): Rid
   ).all(row.id) as Array<{ latitude: number; longitude: number; accuracy_meters: number | null; speed_mps: number | null; recorded_at: string }>;
   const points = riderPoints.length > 0 ? riderPoints : driverPoints;
   const readiness = db.prepare(
-    `SELECT role, status FROM ride_gps_readiness WHERE ride_id = ?`
-  ).all(row.id) as Array<{ role: Role; status: string }>;
+    `SELECT role, status, latitude, longitude, recorded_at, received_at, checked_at FROM ride_gps_readiness WHERE ride_id = ?`
+  ).all(row.id) as Array<{ role: Role; status: string; latitude: number | null; longitude: number | null; recorded_at: string | null; received_at: string | null; checked_at: string }>;
+  const preflightFreshAfter = now.getTime() - 5 * 60 * 1000;
+  const hasAcceptedPreflight = (role: Role) => readiness.some((item) => item.role === role && item.status === "READY" && item.latitude != null && item.longitude != null && item.recorded_at != null && item.received_at != null && new Date(item.checked_at).getTime() >= preflightFreshAfter);
   const feedback = db.prepare("SELECT 1 FROM incident_feedback WHERE ride_id = ? LIMIT 1").get(row.id);
   return {
     publicId: row.public_id,
@@ -253,8 +255,8 @@ function viewForRow(db: Db, row: RideRow, rider: boolean, now = new Date()): Rid
     riderCanRegenerateQr: rider && row.status === "READY",
     qrUrl,
     gpsReadiness: {
-      rider: readiness.some((item) => item.role === "RIDER" && item.status === "READY"),
-      driver: readiness.some((item) => item.role === "DRIVER" && item.status === "READY"),
+      rider: hasAcceptedPreflight("RIDER"),
+      driver: hasAcceptedPreflight("DRIVER"),
     },
   };
 }
@@ -398,7 +400,8 @@ export function beginRide(db: Db, publicIdValue: string, driver: Session, now = 
   const ready = db.prepare(`SELECT role, status, checked_at, latitude, longitude, recorded_at, received_at FROM ride_gps_readiness WHERE ride_id = ?`).all(row.id) as Array<{ role: Role; status: string; checked_at: string; latitude: number | null; longitude: number | null; recorded_at: string | null; received_at: string | null }>;
   const freshAfter = now.getTime() - 5 * 60 * 1000;
   const hasFreshReady = (role: Role) => ready.some((item) => item.role === role && item.status === "READY" && item.latitude != null && item.longitude != null && item.recorded_at != null && item.received_at != null && new Date(item.checked_at).getTime() >= freshAfter);
-  if (!hasFreshReady("RIDER") || !hasFreshReady("DRIVER")) throw new Error("GPS_READINESS_REQUIRED");
+  const missingRoles = (["RIDER", "DRIVER"] as const).filter((role) => !hasFreshReady(role));
+  if (missingRoles.length > 0) throw new Error(`GPS_READINESS_REQUIRED_${missingRoles.join("_")}`);
   if (row.status === "ACTIVE") return { publicId: publicIdValue, status: "ACTIVE" as const };
   if (row.status !== "READY") throw new Error("RIDE_NOT_READY");
   const nowValue = nowIso(now);
