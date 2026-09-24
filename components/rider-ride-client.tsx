@@ -90,20 +90,20 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
       setGpsCheckMessage("Location is unavailable in this browser.");
       return;
     }
-    setGpsCheckMessage("Checking your location…");
-    await corridorApi(`/api/rides/${encodeURIComponent(publicId)}/gps-readiness`, { method: "POST", body: JSON.stringify({ status: "REQUESTED" }) }).catch(() => undefined);
+    setGpsCheckMessage("Checking your location — this can take up to 20 seconds.");
+    void corridorApi(`/api/rides/${encodeURIComponent(publicId)}/gps-readiness`, { method: "POST", body: JSON.stringify({ status: "REQUESTED" }) }).catch(() => undefined);
     navigator.geolocation.getCurrentPosition(
       (position) => {
         void corridorApi(`/api/rides/${encodeURIComponent(publicId)}/gps-readiness`, { method: "POST", body: JSON.stringify({ status: "READY", accuracyMeters: position.coords.accuracy }) })
           .then(() => { setGpsCheckMessage("Location ready."); return refresh(); })
-          .catch(() => setGpsCheckMessage("Location could not be confirmed. Try again."));
+          .catch((reason) => setGpsCheckMessage(reason instanceof ApiError && reason.code === "LOCATION_ACCURACY_REJECTED" ? "Location is not accurate enough yet. Move near a window or outdoors, then try again." : "Location could not be confirmed. Try again."));
       },
       (positionError) => {
         const status = positionError.code === positionError.PERMISSION_DENIED ? "DENIED" : positionError.code === positionError.TIMEOUT ? "TIMEOUT" : "UNAVAILABLE";
         void corridorApi(`/api/rides/${encodeURIComponent(publicId)}/gps-readiness`, { method: "POST", body: JSON.stringify({ status }) }).catch(() => undefined);
-        setGpsCheckMessage(status === "DENIED" ? "Allow location to continue." : "Location could not be found. Try again.");
+        setGpsCheckMessage(status === "DENIED" ? "Location is blocked. In Safari’s website settings, allow Location while using the site, then tap Check location again." : status === "TIMEOUT" ? "Location took too long. Stay still near a window or outdoors, then try again." : "Location could not be found. Try again.");
       },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
     );
   }, [publicId, refresh]);
 

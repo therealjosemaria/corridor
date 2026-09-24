@@ -62,6 +62,19 @@ test("creates a fresh guest rider, READY ride, and opaque QR URL", () => {
   }
 });
 
+test("accepts a usable fresh GPS readiness fix while rejecting very imprecise fixes", () => {
+  const h = harness();
+  try {
+    const created = createRide(h.db, null, "https://corridor.example");
+    const rider = findSession(h.db, created.sessionToken);
+    assert.ok(rider);
+    assert.equal(recordGpsReadiness(h.db, created.ride.publicId, rider, "READY", 75).status, "READY");
+    assert.throws(() => recordGpsReadiness(h.db, created.ride.publicId, rider, "READY", 101), /LOCATION_ACCURACY_REJECTED/);
+  } finally {
+    h.close();
+  }
+});
+
 test("consumes QR once, pairs only after rider code confirmation, then permits driver begin", () => {
   const h = harness();
   try {

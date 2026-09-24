@@ -82,7 +82,7 @@ Rider and driver guest histories show the local completion date and time alongsi
 
 ## GPS, metering, and map
 
-Both rider and driver browser/devices supply location. Before every ride, after pairing and before `BEGIN RIDE`, both endpoints must obtain a fresh high-accuracy browser location fix and report readiness to the server. The server refuses to begin until both checks are `READY` and less than five minutes old. A browser may not display a permission prompt again if the user already granted or denied location; the required invariant is a fresh successful fix per ride, not a forced repeated prompt. Record the smallest useful point model:
+Both rider and driver browser/devices supply location. Before every ride, after pairing and before `BEGIN RIDE`, both endpoints must obtain a fresh high-accuracy browser location fix and report readiness to the server. The server refuses to begin until both checks are `READY` and less than five minutes old. A readiness fix allows up to 100 m estimated accuracy so an indoor Safari user is not blocked by a transient coarse first fix; active-meter samples retain the stricter 50 m filtering rule. The explicit Check location button must call browser geolocation immediately in the tap handler, before asynchronous bookkeeping, to preserve Safari permission behavior. A browser may not display a permission prompt again if the user already granted or denied location; the required invariant is a fresh successful fix per ride, not a forced repeated prompt. Record the smallest useful point model:
 
 ```text
 latitude, longitude, timestamp, accuracy, speed

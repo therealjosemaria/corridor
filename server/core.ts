@@ -254,6 +254,7 @@ function viewForRow(db: Db, row: RideRow, rider: boolean, now = new Date()): Rid
 }
 
 export type GpsReadinessStatus = "REQUESTED" | "READY" | "DENIED" | "UNAVAILABLE" | "TIMEOUT" | "ERROR";
+const MAX_READINESS_ACCURACY_METERS = 100;
 
 export function recordGpsReadiness(db: Db, publicIdValue: string, session: Session, status: GpsReadinessStatus, accuracyMeters: number | null = null, now = new Date()) {
   const row = rideRow(db, publicIdValue);
@@ -261,7 +262,7 @@ export function recordGpsReadiness(db: Db, publicIdValue: string, session: Sessi
   const ownsRide = session.role === "RIDER" ? row.rider_session_id === session.id : row.driver_session_id === session.id;
   if (!ownsRide) throw new Error("RIDE_ACCESS_DENIED");
   if (row.status !== "READY") throw new Error("GPS_READINESS_NOT_ALLOWED");
-  if (accuracyMeters != null && (!Number.isFinite(accuracyMeters) || accuracyMeters < 0 || accuracyMeters > 50)) throw new Error("LOCATION_ACCURACY_REJECTED");
+  if (accuracyMeters != null && (!Number.isFinite(accuracyMeters) || accuracyMeters < 0 || accuracyMeters > MAX_READINESS_ACCURACY_METERS)) throw new Error("LOCATION_ACCURACY_REJECTED");
   const checkedAt = nowIso(now);
   db.transaction(() => {
     db.prepare(
