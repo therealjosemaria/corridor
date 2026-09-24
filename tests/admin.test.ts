@@ -7,7 +7,7 @@ import { adminDashboard, adminRideTelemetry } from "../server/admin-dashboard";
 import { findAdminSession, initializeAdminUser, loginAdmin } from "../server/admin-auth";
 import { openDatabase } from "../server/db";
 import { beginRide, createRide, findSession, initializeCoreSchema, joinRide, pairRide, recordGpsReadiness } from "../server/core";
-import { recordLocation } from "../server/location";
+import { recordDriverLocation, recordLocation } from "../server/location";
 
 function harness() {
   const directory = mkdtempSync(path.join(os.tmpdir(), "corridor-admin-"));
@@ -60,13 +60,15 @@ test("admin telemetry returns ordered accepted GPS points with movement deltas",
     beginRide(h.db, created.ride.publicId, driver);
     recordLocation(h.db, created.ride.publicId, rider, { clientSampleId: "a", latitude: -33.8688, longitude: 151.2093, accuracyMeters: 5, recordedAt: "2026-09-23T00:00:00.000Z" });
     recordLocation(h.db, created.ride.publicId, rider, { clientSampleId: "b", latitude: -33.8688, longitude: 151.2103, accuracyMeters: 5, recordedAt: "2026-09-23T00:00:10.000Z" });
+    recordDriverLocation(h.db, created.ride.publicId, driver, { clientSampleId: "driver-a", latitude: -33.8688, longitude: 151.2093, accuracyMeters: 5, recordedAt: "2026-09-23T00:00:05.000Z" });
 
     const telemetry = adminRideTelemetry(h.db, created.ride.publicId, new Date("2026-09-23T00:00:20.000Z"));
     assert.equal(telemetry.ride.publicId, created.ride.publicId);
-    assert.equal(telemetry.points.length, 2);
+    assert.equal(telemetry.points.length, 3);
+    assert.deepEqual(telemetry.points.map((point) => point.role), ["RIDER", "DRIVER", "RIDER"]);
     assert.equal(telemetry.points[0].distanceDeltaMeters, 0);
-    assert.ok(telemetry.points[1].distanceDeltaMeters > 90);
-    assert.ok(telemetry.points[1].cumulativeDistanceMeters > 90);
+    assert.ok(telemetry.points[2].distanceDeltaMeters > 90);
+    assert.ok(telemetry.points[2].cumulativeDistanceMeters > 90);
   } finally {
     h.close();
   }

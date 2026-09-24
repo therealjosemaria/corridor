@@ -151,6 +151,9 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
     const watchId = navigator.geolocation.watchPosition((position) => {
       latest = position;
     }, locationError, locationOptions);
+    navigator.geolocation.getCurrentPosition((position) => {
+      if (active) submit(position);
+    }, locationError, locationOptions);
     const flush = () => {
       if (!latest) return;
       const position = latest;

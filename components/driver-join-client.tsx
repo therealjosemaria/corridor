@@ -128,6 +128,9 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
       void corridorApi(`/api/rides/${encodeURIComponent(publicId)}/location`, { method: "POST", body: JSON.stringify({ clientSampleId: crypto.randomUUID(), latitude: position.coords.latitude, longitude: position.coords.longitude, accuracyMeters: Number.isFinite(position.coords.accuracy) ? position.coords.accuracy : null, speedMps: position.coords.speed == null || !Number.isFinite(position.coords.speed) ? null : Math.max(0, position.coords.speed), recordedAt: new Date(position.timestamp).toISOString() }) }).then(() => { if (active) void refresh(); }).finally(() => { uploading = false; });
     };
     const watchId = navigator.geolocation.watchPosition((position) => { latest = position; }, () => undefined, options);
+    navigator.geolocation.getCurrentPosition((position) => {
+      if (active) submit(position);
+    }, () => undefined, options);
     const flush = () => {
       if (!latest) return;
       const position = latest;

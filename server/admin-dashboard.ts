@@ -20,6 +20,7 @@ type AdminRideRow = {
 };
 
 type AdminPointRow = {
+  role: "RIDER" | "DRIVER";
   latitude: number;
   longitude: number;
   accuracy_meters: number | null;
@@ -100,10 +101,16 @@ export function adminRideTelemetry(db: Db, publicId: string, now = new Date()) {
   ).get(publicId) as AdminRideRow | undefined;
   if (!ride) throw new Error("RIDE_NOT_FOUND");
   const points = db.prepare(
-    `SELECT latitude, longitude, accuracy_meters, speed_mps, recorded_at, received_at,
-            distance_delta_meters, cumulative_distance_meters
-     FROM ride_points WHERE ride_id = ? ORDER BY recorded_at DESC LIMIT 200`
-  ).all(ride.id) as AdminPointRow[];
+    `SELECT * FROM (
+       SELECT 'RIDER' AS role, latitude, longitude, accuracy_meters, speed_mps, recorded_at, received_at,
+              distance_delta_meters, cumulative_distance_meters
+       FROM ride_points WHERE ride_id = ?
+       UNION ALL
+       SELECT 'DRIVER' AS role, latitude, longitude, accuracy_meters, speed_mps, recorded_at, received_at,
+              distance_delta_meters, cumulative_distance_meters
+       FROM driver_ride_points WHERE ride_id = ?
+     ) ORDER BY recorded_at DESC LIMIT 200`
+  ).all(ride.id, ride.id) as AdminPointRow[];
   const gpsEvents = db.prepare(
     `SELECT role, event, accuracy_meters AS accuracyMeters, created_at AS createdAt
      FROM ride_gps_events WHERE ride_id = ? ORDER BY id DESC LIMIT 50`
@@ -111,6 +118,7 @@ export function adminRideTelemetry(db: Db, publicId: string, now = new Date()) {
   return {
     ride: report(db, ride, now),
     points: points.reverse().map((point) => ({
+      role: point.role,
       latitude: point.latitude,
       longitude: point.longitude,
       accuracyMeters: point.accuracy_meters,
