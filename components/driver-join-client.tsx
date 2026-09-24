@@ -160,8 +160,11 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
       if (flushing || uploading) return;
       flushing = true;
       try {
+        let recoveredBatch = false;
         for (const sample of await pendingGpsSamples(publicId, "DRIVER")) {
-          if (!await send(sample, sample.attempts > 0 ? "INDEXEDDB" : "DIRECT")) break;
+          const source = recoveredBatch || sample.attempts > 0 ? "INDEXEDDB" : "DIRECT";
+          if (!await send(sample, source)) break;
+          if (source === "INDEXEDDB") recoveredBatch = true;
         }
       } finally {
         flushing = false;
