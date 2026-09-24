@@ -153,7 +153,6 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
       } catch (reason) {
         if (reason instanceof ApiError && reason.code.startsWith("LOCATION_")) {
           await acknowledgeGpsSample(sample.id).catch(() => undefined);
-          if (active) setMessage("A GPS sample was skipped; the ride continues.");
         } else await markGpsSampleForRetry(sample).catch(() => undefined);
         return false;
       } finally {
