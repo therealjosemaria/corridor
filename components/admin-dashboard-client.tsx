@@ -42,12 +42,15 @@ export default function AdminDashboardClient() {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { if (!authenticated) return; const timer = window.setInterval(() => void load(), 5000); return () => window.clearInterval(timer); }, [authenticated, load]);
   useEffect(() => {
-    if (!authenticated || !selectedRide) { setTelemetry(null); return; }
+    if (!authenticated || !selectedRide || tab !== "INSPECTOR") {
+      if (!selectedRide) setTelemetry(null);
+      return;
+    }
     let mounted = true;
     const loadTelemetry = async () => { try { const result = await corridorApi<Telemetry>(`/api/admin/rides/${encodeURIComponent(selectedRide)}/telemetry`); if (mounted) setTelemetry(result); } catch { if (mounted) setError(SERVICE_UNAVAILABLE_MESSAGE); } };
     void loadTelemetry(); const timer = window.setInterval(() => void loadTelemetry(), 10000);
     return () => { mounted = false; window.clearInterval(timer); };
-  }, [authenticated, selectedRide]);
+  }, [authenticated, selectedRide, tab]);
 
   async function login() { setBusy(true); setError(null); try { await corridorApi("/api/admin/login", { method: "POST", body: JSON.stringify({ username, password }) }); setPassword(""); await load(); } catch (reason) { setError(reason instanceof ApiError && reason.status === 401 ? "The admin username or password is not correct." : SERVICE_UNAVAILABLE_MESSAGE); } finally { setBusy(false); } }
   async function logout() { await corridorApi("/api/admin/logout", { method: "POST" }).catch(() => undefined); setDashboard(null); setTelemetry(null); setSelectedRide(null); setAuthenticated(false); }
