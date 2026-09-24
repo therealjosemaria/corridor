@@ -72,7 +72,7 @@ export default function HomeClient() {
   }
 
   return (
-    <>
+    <section className="pt-16 sm:pt-20">
       <h1 className="text-4xl font-semibold leading-tight tracking-tight">Hop in, share the ride.</h1>
       {!existingRide ? <button className="mt-8 min-h-14 w-full rounded-xl bg-slate-950 px-5 text-base font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || serviceAvailable !== true} onClick={begin}>
         {busy ? "Preparing…" : serviceAvailable === null ? "Checking connection…" : "BEGIN RIDE"}
@@ -80,6 +80,6 @@ export default function HomeClient() {
       {existingRide ? <Link className="mt-4 block rounded-xl border border-blue-200 bg-blue-50 p-4 text-center text-sm font-semibold text-blue-900" href={`/ride/${encodeURIComponent(existingRide.publicId)}`}>Continue current ride · {existingRide.publicId}</Link> : null}
       {existingDriverRide ? <Link className="mt-4 block rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-center text-sm font-semibold text-emerald-900" href={`/join/${encodeURIComponent(existingDriverRide.publicId)}`}>Continue active driver ride · {existingDriverRide.publicId}</Link> : null}
       {error ? <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm leading-6 text-red-800">{error}</p> : null}
-    </>
+    </section>
   );
 }
