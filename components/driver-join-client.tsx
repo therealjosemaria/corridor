@@ -38,6 +38,7 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
   const [driverSessionReady, setDriverSessionReady] = useState(false);
   const [connectionHealthy, setConnectionHealthy] = useState(true);
   const [gpsCheckMessage, setGpsCheckMessage] = useState<string | null>(null);
+  const [gpsCheckInFlight, setGpsCheckInFlight] = useState(false);
   const driverGpsAttempted = useRef(false);
   const displayDuration = useLiveDuration(ride?.startedAt ?? null, ride?.durationSeconds ?? 0, ride?.status === "ACTIVE" && connectionHealthy);
 
@@ -93,20 +94,24 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
     if (!navigator.geolocation) {
       await corridorApi(`/api/rides/${encodeURIComponent(publicId)}/gps-readiness`, { method: "POST", body: JSON.stringify({ status: "UNAVAILABLE" }) }).catch(() => undefined);
       setGpsCheckMessage("Location is unavailable in this browser.");
+      setGpsCheckInFlight(false);
       return;
     }
+    setGpsCheckInFlight(true);
     setGpsCheckMessage("Checking your location — this can take up to 20 seconds.");
     void corridorApi(`/api/rides/${encodeURIComponent(publicId)}/gps-readiness`, { method: "POST", body: JSON.stringify({ status: "REQUESTED" }) }).catch(() => undefined);
     navigator.geolocation.getCurrentPosition(
       (position) => {
         void corridorApi(`/api/rides/${encodeURIComponent(publicId)}/gps-readiness`, { method: "POST", body: JSON.stringify({ status: "READY", accuracyMeters: position.coords.accuracy }) })
           .then(() => { setGpsCheckMessage("Location ready."); return refresh(); })
-          .catch((reason) => setGpsCheckMessage(reason instanceof ApiError && reason.code === "LOCATION_ACCURACY_REJECTED" ? "Location is not accurate enough yet. Move near a window or outdoors, then try again." : "Location could not be confirmed. Try again."));
+          .catch((reason) => setGpsCheckMessage(reason instanceof ApiError && reason.code === "LOCATION_ACCURACY_REJECTED" ? "Location is not accurate enough yet. Move near a window or outdoors, then try again." : "Location could not be confirmed. Try again."))
+          .finally(() => setGpsCheckInFlight(false));
       },
       (positionError) => {
         const status = positionError.code === positionError.PERMISSION_DENIED ? "DENIED" : positionError.code === positionError.TIMEOUT ? "TIMEOUT" : "UNAVAILABLE";
         void corridorApi(`/api/rides/${encodeURIComponent(publicId)}/gps-readiness`, { method: "POST", body: JSON.stringify({ status }) }).catch(() => undefined);
         setGpsCheckMessage(status === "DENIED" ? "Location is blocked. In Safari’s website settings, allow Location while using the site, then tap Check location again." : status === "TIMEOUT" ? "Location took too long. Stay still near a window or outdoors, then try again." : "Location could not be found. Try again.");
+        setGpsCheckInFlight(false);
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
     );
@@ -236,7 +241,7 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
       <p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Driver</p>
       {ride?.status !== "ACTIVE" ? <><h1 className="mt-3 text-3xl font-semibold tracking-tight">{header.title}</h1>{header.description ? <p className="mt-3 text-sm leading-6 text-slate-600">{header.description}</p> : null}</> : null}
       {code && waitingForCode ? <div className="mt-8 rounded-2xl bg-slate-950 p-7 text-center text-white"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">Tell the rider</p><p className="mt-3 text-6xl font-semibold tracking-[0.28em]">{code}</p></div> : null}
-      {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <section className="mt-8"><p className={`rounded-xl p-4 text-sm font-medium ${ride.gpsReadiness.driver && ride.gpsReadiness.rider ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>{ride.gpsReadiness.driver ? ride.gpsReadiness.rider ? "Both phones have a fresh location. You can begin." : "Your location is ready. Waiting for the rider." : gpsCheckMessage ?? "Check location before the ride begins."}</p>{!ride.gpsReadiness.driver ? <button className="mt-3 min-h-11 rounded-xl border border-amber-700 px-4 text-sm font-semibold text-amber-900" onClick={() => { driverGpsAttempted.current = true; void requestRideGps(); }}>CHECK LOCATION</button> : null}<button className="mt-3 min-h-14 w-full rounded-xl bg-slate-950 px-5 text-base font-semibold text-white disabled:opacity-50" disabled={busy || !ride.gpsReadiness.driver || !ride.gpsReadiness.rider} onClick={begin}>{busy ? "Starting…" : "BEGIN RIDE"}</button></section> : null}
+      {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <section className="mt-8"><p className={`rounded-xl p-4 text-sm font-medium ${ride.gpsReadiness.driver && ride.gpsReadiness.rider ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>{ride.gpsReadiness.driver ? ride.gpsReadiness.rider ? "Both phones have a fresh location. You can begin." : "Your location is ready. Waiting for the rider." : gpsCheckMessage ?? "Checking location automatically…"}</p>{!ride.gpsReadiness.driver && !gpsCheckInFlight ? <button className="mt-3 min-h-11 rounded-xl border border-amber-700 px-4 text-sm font-semibold text-amber-900" onClick={() => { driverGpsAttempted.current = true; void requestRideGps(); }}>CHECK LOCATION</button> : null}<button className="mt-3 min-h-14 w-full rounded-xl bg-slate-950 px-5 text-base font-semibold text-white disabled:opacity-50" disabled={busy || !ride.gpsReadiness.driver || !ride.gpsReadiness.rider} onClick={begin}>{busy ? "Starting…" : "BEGIN RIDE"}</button></section> : null}
       {waitingForCode ? <p className="mt-6 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">Waiting for the rider to confirm the code.</p> : null}
       {ride?.status === "ACTIVE" ? <section className="mt-6"><RideMeter publicId={publicId} durationSeconds={displayDuration} distanceMeters={ride.distanceMeters} fareCents={ride.fareCents} connectionHealthy={connectionHealthy} /><div className="mt-4"><RideMap points={ride.points} /></div></section> : null}
       {ride?.status === "INTERRUPTED" ? <section className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-red-700">Trip interrupted</p><p className="mt-3 text-sm leading-6 text-red-900">This failure has been recorded. CORRIDOR will look into it immediately. Sorry for the inconvenience.</p>{ride.feedbackSubmitted ? <p className="mt-4 text-sm font-medium text-red-800">Your message has already been recorded. Thank you.</p> : <><p className="mt-4 text-sm leading-6 text-red-900">Would you like to tell us what happened? Your message may help us find the solution faster.</p><textarea className="mt-4 min-h-28 w-full rounded-xl border border-red-200 bg-white p-3 text-sm" maxLength={300} placeholder="Optional message (300 characters maximum)" value={feedback} onChange={(event) => setFeedback(event.target.value)} /><p className="mt-2 text-right text-xs text-red-700">{feedback.length}/300</p><button className="mt-3 min-h-12 w-full rounded-xl bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-50" disabled={feedbackBusy || !feedback.trim()} onClick={submitFeedback}>{feedbackBusy ? "Recording…" : "SUBMIT MESSAGE"}</button>{feedbackMessage ? <p className="mt-3 text-sm text-red-800">{feedbackMessage}</p> : null}</>}</section> : null}

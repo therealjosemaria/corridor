@@ -59,6 +59,7 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
   const [connectionHealthy, setConnectionHealthy] = useState(true);
   const [backgroundedDuringRide, setBackgroundedDuringRide] = useState(false);
   const [gpsCheckMessage, setGpsCheckMessage] = useState<string | null>(null);
+  const [gpsCheckInFlight, setGpsCheckInFlight] = useState(false);
   const riderGpsAttempted = useRef(false);
   const activeRide = ride?.status === "ACTIVE" && !ride.recoveryRequired;
   const displayDuration = useLiveDuration(ride?.startedAt ?? null, ride?.durationSeconds ?? 0, activeRide && connectionHealthy);
@@ -88,20 +89,24 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
     if (!navigator.geolocation) {
       await corridorApi(`/api/rides/${encodeURIComponent(publicId)}/gps-readiness`, { method: "POST", body: JSON.stringify({ status: "UNAVAILABLE" }) }).catch(() => undefined);
       setGpsCheckMessage("Location is unavailable in this browser.");
+      setGpsCheckInFlight(false);
       return;
     }
+    setGpsCheckInFlight(true);
     setGpsCheckMessage("Checking your location — this can take up to 20 seconds.");
     void corridorApi(`/api/rides/${encodeURIComponent(publicId)}/gps-readiness`, { method: "POST", body: JSON.stringify({ status: "REQUESTED" }) }).catch(() => undefined);
     navigator.geolocation.getCurrentPosition(
       (position) => {
         void corridorApi(`/api/rides/${encodeURIComponent(publicId)}/gps-readiness`, { method: "POST", body: JSON.stringify({ status: "READY", accuracyMeters: position.coords.accuracy }) })
           .then(() => { setGpsCheckMessage("Location ready."); return refresh(); })
-          .catch((reason) => setGpsCheckMessage(reason instanceof ApiError && reason.code === "LOCATION_ACCURACY_REJECTED" ? "Location is not accurate enough yet. Move near a window or outdoors, then try again." : "Location could not be confirmed. Try again."));
+          .catch((reason) => setGpsCheckMessage(reason instanceof ApiError && reason.code === "LOCATION_ACCURACY_REJECTED" ? "Location is not accurate enough yet. Move near a window or outdoors, then try again." : "Location could not be confirmed. Try again."))
+          .finally(() => setGpsCheckInFlight(false));
       },
       (positionError) => {
         const status = positionError.code === positionError.PERMISSION_DENIED ? "DENIED" : positionError.code === positionError.TIMEOUT ? "TIMEOUT" : "UNAVAILABLE";
         void corridorApi(`/api/rides/${encodeURIComponent(publicId)}/gps-readiness`, { method: "POST", body: JSON.stringify({ status }) }).catch(() => undefined);
         setGpsCheckMessage(status === "DENIED" ? "Location is blocked. In Safari’s website settings, allow Location while using the site, then tap Check location again." : status === "TIMEOUT" ? "Location took too long. Stay still near a window or outdoors, then try again." : "Location could not be found. Try again.");
+        setGpsCheckInFlight(false);
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
     );
@@ -327,7 +332,7 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
 
       {qr && ride?.status === "READY" && ride.pairingStatus === "UNPAIRED" ? <div className="mt-6"><RideQr value={qr} /></div> : null}
       {ride?.pairingStatus === "PENDING" ? <section className="mt-6 rounded-2xl bg-slate-100 p-5"><h2 className="text-lg font-semibold">Enter the driver code</h2><p className="mt-2 text-sm leading-6 text-slate-600">The driver should tell you the four-digit code shown on their phone.</p><input className="mt-4 h-14 w-full rounded-xl border border-slate-300 px-4 text-center text-2xl tracking-[0.5em]" inputMode="numeric" maxLength={4} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 4))} aria-label="Four-digit driver code" /><button className="mt-4 min-h-14 w-full rounded-xl bg-slate-950 px-5 font-semibold text-white disabled:opacity-50" disabled={busy || code.length !== 4} onClick={pair}>CONFIRM PAIRING</button></section> : null}
-      {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <section className={`mt-6 rounded-xl p-4 text-sm font-medium ${ride.gpsReadiness.rider ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}><p>{ride.gpsReadiness.rider ? "Location ready. Waiting for the driver to begin." : gpsCheckMessage ?? "Enable location before the ride begins."}</p>{!ride.gpsReadiness.rider ? <button className="mt-3 min-h-11 rounded-lg border border-amber-700 px-4 text-xs font-semibold" onClick={() => { riderGpsAttempted.current = true; void requestRideGps(); }}>CHECK LOCATION</button> : null}</section> : null}
+      {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <section className={`mt-6 rounded-xl p-4 text-sm font-medium ${ride.gpsReadiness.rider ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}><p>{ride.gpsReadiness.rider ? "Location ready. Waiting for the driver to begin." : gpsCheckMessage ?? "Checking location automatically…"}</p>{!ride.gpsReadiness.rider && !gpsCheckInFlight ? <button className="mt-3 min-h-11 rounded-lg border border-amber-700 px-4 text-xs font-semibold" onClick={() => { riderGpsAttempted.current = true; void requestRideGps(); }}>CHECK LOCATION</button> : null}</section> : null}
       {ride?.recoveryRequired ? <section className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-amber-800">Connection interrupted</p><p className="mt-3 text-sm leading-6 text-amber-900">The server restarted while this ride was active. Is the ride still happening?</p><div className="mt-4 grid grid-cols-2 gap-3"><button className="min-h-12 rounded-xl bg-slate-950 px-3 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} onClick={resume}>RESUME RIDE</button><button className="min-h-12 rounded-xl border border-amber-700 px-3 text-sm font-semibold text-amber-900 disabled:opacity-50" disabled={busy} onClick={interrupt}>END AS INTERRUPTED</button></div></section> : null}
 
       {ride?.status === "ACTIVE" ? <section className="mt-6"><RideMeter publicId={ride.publicId} durationSeconds={displayDuration} distanceMeters={ride.distanceMeters} fareCents={ride.fareCents} connectionHealthy={connectionHealthy && !ride.recoveryRequired} />{wakeLock.state === "ACTIVE" ? <p className="mt-3 text-xs text-emerald-700">Keep screen on is active while CORRIDOR remains visible.</p> : wakeLock.state === "UNAVAILABLE" || wakeLock.state === "BLOCKED" ? <p className="mt-3 text-xs leading-5 text-amber-800">This browser could not keep the screen on. Keep this page open and unlocked.</p> : null}{backgroundedDuringRide ? <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm leading-5 text-amber-900">CORRIDOR was in the background. Location updates may have paused; keep this page in front while travelling.</p> : null}<div className="mt-4"><RideMap points={ride.points} /></div></section> : null}
