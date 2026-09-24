@@ -139,6 +139,16 @@ CREATE TABLE IF NOT EXISTS ride_gps_events (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS driver_handoff_tokens (
+  id TEXT PRIMARY KEY,
+  ride_id TEXT NOT NULL REFERENCES rides(id),
+  source_driver_session_id TEXT NOT NULL REFERENCES guest_sessions(id),
+  token_hash TEXT NOT NULL UNIQUE,
+  issued_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  consumed_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS incident_feedback (
   id TEXT PRIMARY KEY,
   ride_id TEXT NOT NULL UNIQUE REFERENCES rides(id),
@@ -166,6 +176,7 @@ CREATE INDEX IF NOT EXISTS idx_pairing_code_expiry ON pairing_attempts(code_expi
 CREATE INDEX IF NOT EXISTS idx_points_ride_time ON ride_points(ride_id, recorded_at);
 CREATE INDEX IF NOT EXISTS idx_driver_points_ride_time ON driver_ride_points(ride_id, recorded_at);
 CREATE INDEX IF NOT EXISTS idx_gps_events_ride_time ON ride_gps_events(ride_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_driver_handoff_expiry ON driver_handoff_tokens(expires_at);
 CREATE INDEX IF NOT EXISTS idx_incident_feedback_status ON incident_feedback(status, created_at);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_pairing_one_open_per_ride
   ON pairing_attempts(ride_id)

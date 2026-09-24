@@ -1,7 +1,7 @@
 import DriverJoinClient from "@/components/driver-join-client";
 
-export default async function JoinPage({ params, searchParams }: { params: Promise<{ publicId: string }>; searchParams: Promise<{ token?: string }> }) {
+export default async function JoinPage({ params, searchParams }: { params: Promise<{ publicId: string }>; searchParams: Promise<{ token?: string; handoff?: string }> }) {
   const { publicId } = await params;
-  const { token = "" } = await searchParams;
-  return <DriverJoinClient publicId={publicId} token={token} />;
+  const { token = "", handoff = "" } = await searchParams;
+  return <DriverJoinClient publicId={publicId} token={token} handoff={handoff} />;
 }

@@ -58,6 +58,7 @@ const QR_TTL_MS = 5 * 60 * 1000;
 const CODE_TTL_MS = 5 * 60 * 1000;
 const READY_TTL_MS = 15 * 60 * 1000;
 const MAX_PAIRING_ATTEMPTS = 5;
+const DRIVER_HANDOFF_TTL_MS = 5 * 60 * 1000;
 
 function nowIso(now = new Date()) {
   return now.toISOString();
@@ -422,6 +423,37 @@ export function regenerateQr(db: Db, publicIdValue: string, rider: Session, orig
   return { qrUrl: `${origin.replace(/\/$/, "")}/join/${encodeURIComponent(publicIdValue)}?token=${encodeURIComponent(token)}`, qrExpiresAt: expiresAt };
 }
 
+export function createDriverHandoff(db: Db, publicIdValue: string, driver: Session, origin: string, now = new Date()) {
+  if (driver.role !== "DRIVER") throw new Error("DRIVER_SESSION_REQUIRED");
+  const row = rideRow(db, publicIdValue);
+  if (!row || row.driver_session_id !== driver.id) throw new Error("RIDE_ACCESS_DENIED");
+  if (row.status !== "READY" || row.pairing_status !== "PAIRED") throw new Error("DRIVER_HANDOFF_NOT_ALLOWED");
+  const token = opaqueToken();
+  const issuedAt = nowIso(now);
+  const expiresAt = nowIso(new Date(now.getTime() + DRIVER_HANDOFF_TTL_MS));
+  db.transaction(() => {
+    db.prepare("DELETE FROM driver_handoff_tokens WHERE ride_id = ? AND consumed_at IS NULL").run(row.id);
+    db.prepare("INSERT INTO driver_handoff_tokens (id, ride_id, source_driver_session_id, token_hash, issued_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)").run(id(), row.id, driver.id, hashSecret(token), issuedAt, expiresAt);
+  })();
+  return { url: `${origin.replace(/\/$/, "")}/join/${encodeURIComponent(publicIdValue)}?handoff=${encodeURIComponent(token)}`, expiresAt };
+}
+
+export function acceptDriverHandoff(db: Db, publicIdValue: string, rawToken: string, now = new Date()) {
+  const row = rideRow(db, publicIdValue);
+  if (!row || row.status !== "READY" || row.pairing_status !== "PAIRED") throw new Error("DRIVER_HANDOFF_INVALID");
+  const handoff = db.prepare("SELECT * FROM driver_handoff_tokens WHERE ride_id = ? AND token_hash = ? AND consumed_at IS NULL").get(row.id, hashSecret(rawToken)) as { id: string; expires_at: string } | undefined;
+  if (!handoff || expiry(handoff.expires_at, now)) throw new Error("DRIVER_HANDOFF_INVALID");
+  const nowValue = nowIso(now);
+  const nextDriver = createSession(db, "DRIVER", nowValue);
+  db.transaction(() => {
+    db.prepare("UPDATE driver_handoff_tokens SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL").run(nowValue, handoff.id);
+    db.prepare("UPDATE rides SET driver_session_id = ?, last_activity_at = ? WHERE id = ? AND status = 'READY'").run(nextDriver.id, nowValue, row.id);
+    db.prepare("UPDATE pairing_attempts SET driver_session_id = ? WHERE ride_id = ? AND status = 'PAIRED'").run(nextDriver.id, row.id);
+    db.prepare("DELETE FROM ride_gps_readiness WHERE ride_id = ? AND role = 'DRIVER'").run(row.id);
+  })();
+  return { sessionToken: nextDriver.rawToken, publicId: publicIdValue };
+}
+
 export function getRide(db: Db, publicIdValue: string, session: Session | null) {
   const row = rideRow(db, publicIdValue);
   if (!row) throw new Error("RIDE_NOT_FOUND");
@@ -494,4 +526,4 @@ export function initializeCoreSchema(db: Db) {
   initializeSchema(db);
 }
 
-export const constants = { QR_TTL_MS, CODE_TTL_MS, READY_TTL_MS, MAX_PAIRING_ATTEMPTS };
+export const constants = { QR_TTL_MS, CODE_TTL_MS, READY_TTL_MS, MAX_PAIRING_ATTEMPTS, DRIVER_HANDOFF_TTL_MS };

@@ -5,6 +5,8 @@ import { adminDashboard, adminRideTelemetry } from "./admin-dashboard";
 import { adminSessionCookie, clearAdminSessionCookie, findAdminSession, initializeAdminUser, loginAdmin, logoutAdmin, readAdminSessionCookie } from "./admin-auth";
 import {
   beginRide,
+  acceptDriverHandoff,
+  createDriverHandoff,
   createRide,
   driverActiveRide,
   driverHistory,
@@ -249,6 +251,19 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
 
     if (req.method === "POST" && parts[3] === "begin" && parts.length === 4) {
       send(res, 200, beginRide(db, publicId, session ?? { id: "", role: "RIDER" }));
+      return;
+    }
+
+    if (req.method === "POST" && parts[3] === "driver-handoff" && parts.length === 4) {
+      send(res, 200, createDriverHandoff(db, publicId, session ?? { id: "", role: "RIDER" }, requestOrigin(req)));
+      return;
+    }
+
+    if (req.method === "POST" && parts[3] === "driver-handoff" && parts[4] === "accept" && parts.length === 5) {
+      const body = await readJson(req);
+      if (typeof body.token !== "string") throw new Error("DRIVER_HANDOFF_INVALID");
+      const accepted = acceptDriverHandoff(db, publicId, body.token);
+      send(res, 200, accepted, sessionCookie(accepted.sessionToken, requestCookieOptions(req).secure, requestCookieOptions(req).crossSite));
       return;
     }
 

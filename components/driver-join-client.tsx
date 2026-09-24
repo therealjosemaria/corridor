@@ -26,7 +26,7 @@ type Ride = {
   gpsReadiness: { rider: boolean; driver: boolean };
 };
 
-export default function DriverJoinClient({ publicId, token }: { publicId: string; token: string }) {
+export default function DriverJoinClient({ publicId, token, handoff = "" }: { publicId: string; token: string; handoff?: string }) {
   const router = useRouter();
   const [ride, setRide] = useState<Ride | null>(null);
   const [code, setCode] = useState<string | null>(null);
@@ -39,10 +39,19 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
   const [connectionHealthy, setConnectionHealthy] = useState(true);
   const [gpsCheckMessage, setGpsCheckMessage] = useState<string | null>(null);
   const [gpsCheckInFlight, setGpsCheckInFlight] = useState(false);
+  const [handoffBusy, setHandoffBusy] = useState(false);
+  const [handoffMessage, setHandoffMessage] = useState<string | null>(null);
   const driverGpsAttempted = useRef(false);
   const displayDuration = useLiveDuration(ride?.startedAt ?? null, ride?.durationSeconds ?? 0, ride?.status === "ACTIVE" && connectionHealthy);
 
   useEffect(() => {
+    if (handoff) {
+      let active = true;
+      void corridorApi<{ sessionToken: string }>(`/api/rides/${encodeURIComponent(publicId)}/driver-handoff/accept`, { method: "POST", body: JSON.stringify({ token: handoff }) })
+        .then(() => { if (active) setDriverSessionReady(true); })
+        .catch(() => { if (active) setError("This browser-transfer link is expired or already used."); });
+      return () => { active = false; };
+    }
     const joinedCode = sessionStorage.getItem(`corridor:joined:${publicId}`);
     if (joinedCode) {
       setCode(joinedCode);
@@ -68,7 +77,7 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
     return () => {
       active = false;
     };
-  }, [publicId, token]);
+  }, [handoff, publicId, token]);
 
   const refresh = useCallback(async () => {
     try {
@@ -216,6 +225,24 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
     }
   }
 
+  async function copyBrowserTransferLink() {
+    setHandoffBusy(true);
+    setHandoffMessage(null);
+    try {
+      const result = await corridorApi<{ url: string }>(`/api/rides/${encodeURIComponent(publicId)}/driver-handoff`, { method: "POST" });
+      try {
+        await navigator.clipboard.writeText(result.url);
+        setHandoffMessage("Driver link copied. Paste it into the other browser within five minutes.");
+      } catch {
+        setHandoffMessage(`Copy this link into the other browser: ${result.url}`);
+      }
+    } catch {
+      setHandoffMessage("We could not create a browser-transfer link. Try again.");
+    } finally {
+      setHandoffBusy(false);
+    }
+  }
+
   async function submitFeedback() {
     setFeedbackBusy(true);
     setFeedbackMessage(null);
@@ -242,6 +269,7 @@ export default function DriverJoinClient({ publicId, token }: { publicId: string
       {ride?.status !== "ACTIVE" ? <><h1 className="mt-3 text-3xl font-semibold tracking-tight">{header.title}</h1>{header.description ? <p className="mt-3 text-sm leading-6 text-slate-600">{header.description}</p> : null}</> : null}
       {code && waitingForCode ? <div className="mt-8 rounded-2xl bg-slate-950 p-7 text-center text-white"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">Tell the rider</p><p className="mt-3 text-6xl font-semibold tracking-[0.28em]">{code}</p></div> : null}
       {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <section className="mt-8"><p className={`rounded-xl p-4 text-sm font-medium ${ride.gpsReadiness.driver && ride.gpsReadiness.rider ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>{ride.gpsReadiness.driver ? ride.gpsReadiness.rider ? "Both phones have a fresh location. You can begin." : "Your location is ready. Waiting for the rider." : gpsCheckMessage ?? "Checking location automatically…"}</p>{!ride.gpsReadiness.driver && !gpsCheckInFlight ? <button className="mt-3 min-h-11 rounded-xl border border-amber-700 px-4 text-sm font-semibold text-amber-900" onClick={() => { driverGpsAttempted.current = true; void requestRideGps(); }}>CHECK LOCATION</button> : null}<button className="mt-3 min-h-14 w-full rounded-xl bg-slate-950 px-5 text-base font-semibold text-white disabled:opacity-50" disabled={busy || !ride.gpsReadiness.driver || !ride.gpsReadiness.rider} onClick={begin}>{busy ? "Starting…" : "BEGIN RIDE"}</button></section> : null}
+      {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <section className="mt-5"><button className="min-h-11 text-sm font-medium text-slate-600 underline underline-offset-4 disabled:opacity-50" disabled={handoffBusy} onClick={copyBrowserTransferLink}>{handoffBusy ? "Creating browser link…" : "Use another browser? Copy driver link"}</button>{handoffMessage ? <p className="mt-2 break-all text-sm leading-6 text-slate-600">{handoffMessage}</p> : null}</section> : null}
       {waitingForCode ? <p className="mt-6 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">Waiting for the rider to confirm the code.</p> : null}
       {ride?.status === "ACTIVE" ? <section className="mt-6"><RideMeter publicId={publicId} durationSeconds={displayDuration} distanceMeters={ride.distanceMeters} fareCents={ride.fareCents} connectionHealthy={connectionHealthy} /><div className="mt-4"><RideMap points={ride.points} /></div></section> : null}
       {ride?.status === "INTERRUPTED" ? <section className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-red-700">Trip interrupted</p><p className="mt-3 text-sm leading-6 text-red-900">This failure has been recorded. CORRIDOR will look into it immediately. Sorry for the inconvenience.</p>{ride.feedbackSubmitted ? <p className="mt-4 text-sm font-medium text-red-800">Your message has already been recorded. Thank you.</p> : <><p className="mt-4 text-sm leading-6 text-red-900">Would you like to tell us what happened? Your message may help us find the solution faster.</p><textarea className="mt-4 min-h-28 w-full rounded-xl border border-red-200 bg-white p-3 text-sm" maxLength={300} placeholder="Optional message (300 characters maximum)" value={feedback} onChange={(event) => setFeedback(event.target.value)} /><p className="mt-2 text-right text-xs text-red-700">{feedback.length}/300</p><button className="mt-3 min-h-12 w-full rounded-xl bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-50" disabled={feedbackBusy || !feedback.trim()} onClick={submitFeedback}>{feedbackBusy ? "Recording…" : "SUBMIT MESSAGE"}</button>{feedbackMessage ? <p className="mt-3 text-sm text-red-800">{feedbackMessage}</p> : null}</>}</section> : null}

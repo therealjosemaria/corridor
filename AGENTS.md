@@ -86,6 +86,8 @@ Both rider and driver browser/devices supply location. Before every ride, after 
 
 Before `ACTIVE`, the rider may abandon a paired but unstarted driver and generate a new QR. This invalidates the driver association and returns the existing ride to its QR-pairing state; it is a recovery route for a failed pre-flight, not a second open ride.
 
+A paired but unstarted driver may move to a different browser using a one-time, five-minute browser-transfer link. It transfers the anonymous driver session—not the single-use QR token—to the new browser, invalidates the old browser session for that ride, clears that driver’s pre-flight, and requires a new server-accepted pre-flight before `BEGIN RIDE` is enabled.
+
 ```text
 latitude, longitude, timestamp, accuracy, speed
 ```

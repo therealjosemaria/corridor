@@ -6,6 +6,8 @@ import test from "node:test";
 import { openDatabase } from "../server/db";
 import {
   beginRide,
+  acceptDriverHandoff,
+  createDriverHandoff,
   createRide,
   driverActiveRide,
   driverHistory,
@@ -186,6 +188,31 @@ test("the rider can reset a paired but unstarted driver and show a new QR", () =
     assert.equal(getRide(h.db, created.ride.publicId, rider).pairingStatus, "UNPAIRED");
     assert.throws(() => getRide(h.db, created.ride.publicId, driver), /RIDE_ACCESS_DENIED/);
     assert.notEqual(qrToken(reset.qrUrl), qrToken(created.ride.qrUrl as string));
+  } finally {
+    h.close();
+  }
+});
+
+test("moves a paired driver to a one-time browser-transfer session and clears driver readiness", () => {
+  const h = harness();
+  try {
+    const created = createRide(h.db, null, "https://corridor.example");
+    const rider = findSession(h.db, created.sessionToken);
+    assert.ok(rider);
+    const joined = joinRide(h.db, created.ride.publicId, qrToken(created.ride.qrUrl as string), "https://corridor.example");
+    const driver = findSession(h.db, joined.sessionToken);
+    assert.ok(driver);
+    pairRide(h.db, created.ride.publicId, rider, joined.pairingCode);
+    recordGpsReadiness(h.db, created.ride.publicId, rider, "READY", 5, new Date(), readinessFix());
+    recordGpsReadiness(h.db, created.ride.publicId, driver, "READY", 5, new Date(), readinessFix());
+    const handoff = createDriverHandoff(h.db, created.ride.publicId, driver, "https://corridor.example");
+    const token = new URL(handoff.url).searchParams.get("handoff") as string;
+    const accepted = acceptDriverHandoff(h.db, created.ride.publicId, token);
+    const newDriver = findSession(h.db, accepted.sessionToken);
+    assert.ok(newDriver);
+    assert.throws(() => getRide(h.db, created.ride.publicId, driver), /RIDE_ACCESS_DENIED/);
+    assert.equal(getRide(h.db, created.ride.publicId, newDriver).gpsReadiness.driver, false);
+    assert.throws(() => acceptDriverHandoff(h.db, created.ride.publicId, token), /DRIVER_HANDOFF_INVALID/);
   } finally {
     h.close();
   }
