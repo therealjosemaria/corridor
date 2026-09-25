@@ -54,8 +54,7 @@ export default function HistoryClient() {
 
   return (
     <CorridorShell>
-      <p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Activity</p>
-      <h1 className="mt-3 text-3xl font-semibold tracking-tight">Your travel history</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">Your travel history</h1>
       {error ? <p className="mt-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-800">{error}</p> : null}
       <div className="mt-7 space-y-3">
         {records.map((record) => <article className="rounded-xl border border-slate-200 p-4" key={`${record.role}:${record.publicId}`}><div className="flex items-center justify-between gap-3"><span className="font-mono text-xs text-slate-500">{record.publicId}</span><span className="text-xs font-semibold uppercase text-slate-600">{record.status}</span></div><p className="mt-2 text-xs text-slate-500">{formatRecordTime(record.completedAt, record.createdAt)}</p><p className="mt-2 text-xs font-semibold uppercase tracking-[0.12em] text-blue-700">{record.role === "RIDER" ? "Rider" : "Driver"}</p><div className="mt-3 flex justify-between text-sm"><span>{(record.distanceMeters / 1000).toFixed(2)} km</span><span>{record.fareCents == null ? "—" : `A$${(record.fareCents / 100).toFixed(2)}`}</span></div>{record.role === "RIDER" && record.driverPayId ? <p className="mt-3 text-xs text-slate-500">PayID saved for banking handoff.</p> : null}<Link className="mt-4 inline-block text-sm font-semibold text-blue-700" href={record.role === "RIDER" ? `/ride/${encodeURIComponent(record.publicId)}` : `/driver/trips/${encodeURIComponent(record.publicId)}`}>{record.role === "RIDER" ? "OPEN RIDE" : "OPEN TRIP"}</Link></article>)}
