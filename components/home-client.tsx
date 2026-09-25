@@ -73,7 +73,7 @@ export default function HomeClient() {
 
   return (
     <section className={existingRide ? "pt-16 text-center sm:pt-20" : "flex min-h-[72svh] flex-col justify-center pb-16 text-center sm:min-h-[64vh] sm:pb-20"}>
-      <h1 className="text-5xl font-semibold leading-[1.05] tracking-tight sm:text-5xl md:text-6xl">Hop in, share the ride.</h1>
+      <h1 className="text-[clamp(3.75rem,17vw,5.5rem)] font-semibold leading-[0.96] tracking-[-0.045em] sm:text-5xl sm:leading-[1.05] sm:tracking-tight md:text-6xl">Hop in, share the ride.</h1>
       {!existingRide ? <button className="mt-8 min-h-14 w-full rounded-xl bg-slate-950 px-5 text-base font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || serviceAvailable !== true} onClick={begin}>
         {busy ? "Preparing…" : serviceAvailable === null ? "Checking connection…" : "BEGIN RIDE"}
       </button> : null}
