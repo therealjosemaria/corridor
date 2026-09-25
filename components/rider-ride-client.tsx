@@ -345,7 +345,7 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
       {ride?.status === "READY" && ride.pairingStatus !== "PENDING" && ride.pairingStatus !== "PAIRED" ? <button className="mt-5 w-full text-sm font-medium text-slate-600 underline underline-offset-4" disabled={busy} onClick={regenerate}>QR not visible? Generate a new one</button> : null}
       {message ? <p className="mt-4 text-sm text-emerald-700">{message}</p> : null}
       {error ? <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm leading-6 text-red-800">{error}</p> : null}
-      {copyMessage ? <p role="status" aria-live="polite" className="fixed inset-x-4 bottom-6 z-50 mx-auto max-w-sm rounded-xl bg-slate-950 px-4 py-3 text-center text-sm font-medium text-white shadow-lg">{copyMessage}</p> : null}
+      {copyMessage ? <div role="status" aria-live="polite" className="fixed left-1/2 top-1/2 z-50 inline-flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 items-center gap-3 rounded-xl bg-slate-950 py-3 pl-4 pr-2 text-sm font-medium text-white shadow-lg"><span className="min-w-0 truncate">{copyMessage}</span><button className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" aria-label="Dismiss copy confirmation" onClick={() => { if (copyToastTimer.current != null) window.clearTimeout(copyToastTimer.current); setCopyMessage(null); }}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4"><path d="m6 6 12 12M18 6 6 18" strokeLinecap="round" /></svg></button></div> : null}
     </CorridorShell>
   );
 }
