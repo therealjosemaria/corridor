@@ -7,6 +7,7 @@ import CorridorShell from "@/components/corridor-shell";
 import RideQr from "@/components/ride-qr";
 import RideMeter from "@/components/ride-meter";
 import PairingExpiry from "@/components/pairing-expiry";
+import RoleMarker from "@/components/role-marker";
 import { useLiveDuration } from "@/components/use-live-duration";
 import { useScreenWakeLock } from "@/components/use-screen-wake-lock";
 import { ApiError, corridorApi } from "@/lib/api-client";
@@ -323,8 +324,8 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
 
   return (
     <CorridorShell>
-      <p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Rider</p>
-      {ride?.status !== "ACTIVE" && ride?.status !== "COMPLETED" && !(ride?.status === "READY" && ride.pairingStatus === "PAIRED") ? <><h1 className="mt-3 text-3xl font-semibold tracking-tight">{header.title}</h1>{header.description ? <p className="mt-3 text-sm leading-6 text-slate-600">{header.description}</p> : null}</> : null}
+      <RoleMarker role="RIDER" />
+      {ride?.status !== "ACTIVE" && ride?.status !== "COMPLETED" && !(ride?.status === "READY" && (ride.pairingStatus === "PAIRED" || ride.pairingStatus === "PENDING")) ? <><h1 className="mt-3 text-3xl font-semibold tracking-tight">{header.title}</h1>{header.description ? <p className="mt-3 text-sm leading-6 text-slate-600">{header.description}</p> : null}</> : null}
 
       {qr && ride?.status === "READY" && ride.pairingStatus === "UNPAIRED" ? <div className="mt-6"><RideQr value={qr} /></div> : null}
       {ride?.pairingStatus === "PENDING" ? <section className="mt-6 rounded-2xl bg-slate-100 p-5"><h2 className="text-lg font-semibold">Enter the driver code</h2><p className="mt-2 text-sm leading-6 text-slate-600">The driver should tell you the four-digit code shown on their phone.</p><PairingExpiry expiresAt={ride.pairingExpiresAt} /><input className="mt-4 h-14 w-full rounded-xl border border-slate-300 px-4 text-center text-2xl tracking-[0.5em]" inputMode="numeric" maxLength={4} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 4))} aria-label="Four-digit driver code" /><button className="mt-4 min-h-14 w-full rounded-xl bg-slate-950 px-5 font-semibold text-white disabled:opacity-50" disabled={busy || code.length !== 4} onClick={pair}>CONFIRM PAIRING</button><button className="mt-4 min-h-11 w-full text-sm font-medium text-slate-600 underline underline-offset-4 disabled:opacity-50" disabled={busy} onClick={regenerate}>Plans changed? Cancel pairing and start again</button></section> : null}
