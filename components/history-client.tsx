@@ -67,6 +67,5 @@ export default function HistoryClient() {
 function formatRecordTime(completedAt: string | null, createdAt: string) {
   const timestamp = completedAt ?? createdAt;
   const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) return completedAt ? "Completed date unavailable" : "Created date unavailable";
-  return `${completedAt ? "Completed" : "Created"} ${date.toLocaleString()}`;
+  return Number.isNaN(date.getTime()) ? "date unavailable" : date.toLocaleString();
 }
