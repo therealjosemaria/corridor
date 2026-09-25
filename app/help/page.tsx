@@ -3,7 +3,7 @@ import CorridorShell from "@/components/corridor-shell";
 export default function HelpPage() {
   return (
     <CorridorShell>
-      <h1 className="text-3xl font-semibold tracking-tight">A simple digital handshake</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">How it works</h1>
       <ol className="mt-7 space-y-5 text-sm leading-6 text-slate-600">
         <li><strong className="text-slate-950">1. Start a ride.</strong> Show the QR code to a willing driver already going your way.</li>
         <li><strong className="text-slate-950">2. Confirm the driver.</strong> The driver scans, tells you a four-digit code, and you enter it.</li>
