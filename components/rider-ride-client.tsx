@@ -255,11 +255,11 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
 
   async function regenerate() {
     setBusy(true);
+    setMessage(null);
     try {
       const result = await corridorApi<{ qrUrl: string }>(`/api/rides/${encodeURIComponent(publicId)}/regenerate-qr`, { method: "POST" });
       localStorage.setItem(`corridor:qr:${publicId}`, result.qrUrl);
       setQr(result.qrUrl);
-      setMessage("A new QR is ready.");
       await refresh();
     } catch {
       setError("We could not create a new QR right now.");
