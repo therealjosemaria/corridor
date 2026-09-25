@@ -30,7 +30,7 @@ export function promptActiveRides(db: Db, now = new Date()) {
 export function expireReadyRides(db: Db, now = new Date()) {
   const cutoff = new Date(now.getTime() - 15 * 60 * 1000).toISOString();
   const nowValue = iso(now);
-  return db.prepare("UPDATE rides SET status = 'EXPIRED', expired_at = ?, expiry_reason = 'READY_TIMEOUT', last_activity_at = ? WHERE status = 'READY' AND created_at < ?").run(nowValue, nowValue, cutoff).changes;
+  return db.prepare("UPDATE rides SET status = 'EXPIRED', expired_at = ?, expiry_reason = 'READY_TIMEOUT', last_activity_at = ? WHERE status = 'READY' AND last_activity_at < ?").run(nowValue, nowValue, cutoff).changes;
 }
 
 /** An active ride may survive a short reception outage, but not indefinitely. */

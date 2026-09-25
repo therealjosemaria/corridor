@@ -351,6 +351,7 @@ function riderHeader(ride: Ride | null) {
   if (ride.status === "READY" && ride.pairingStatus === "PAIRED") return { title: "Driver paired", description: "Your driver can now begin the ride." };
   if (ride.status === "ACTIVE") return { title: "Ride in progress", description: null };
   if (ride.status === "COMPLETED") return { title: "Ride complete", description: null };
+  if (ride.status === "EXPIRED") return { title: "Ride expired", description: "This ride was not started in time. Return Home to begin a new ride." };
   return { title: "Ride interrupted", description: "CORRIDOR could not verify that this ride continued." };
 }
 

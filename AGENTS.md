@@ -64,7 +64,7 @@ Initial state machine:
 READY → ACTIVE → COMPLETED
                   ↘ INTERRUPTED
 
-READY → EXPIRED   (only after an experimentally chosen timeout)
+READY → EXPIRED   (only after an experimentally chosen timeout since the last meaningful pairing or QR activity)
 ACTIVE → EXPIRED  (only for ordinary stale/abandoned cleanup when no recovery prompt is possible)
 ```
 

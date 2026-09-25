@@ -20,6 +20,7 @@ import {
   recordGpsReadiness,
   regenerateQr,
 } from "../server/core";
+import { expireReadyRides } from "../server/recovery";
 
 function harness() {
   const directory = mkdtempSync(path.join(os.tmpdir(), "corridor-phase2-"));
@@ -190,6 +191,24 @@ test("the rider can reset a paired but unstarted driver and show a new QR", () =
     assert.equal(getRide(h.db, created.ride.publicId, rider).pairingStatus, "UNPAIRED");
     assert.throws(() => getRide(h.db, created.ride.publicId, driver), /RIDE_ACCESS_DENIED/);
     assert.notEqual(qrToken(reset.qrUrl), qrToken(created.ride.qrUrl as string));
+  } finally {
+    h.close();
+  }
+});
+
+test("regenerating a QR renews the READY ride timeout", () => {
+  const h = harness();
+  try {
+    const createdAt = new Date("2026-09-23T00:00:00.000Z");
+    const created = createRide(h.db, null, "https://corridor.example", createdAt);
+    const rider = findSession(h.db, created.sessionToken);
+    assert.ok(rider);
+    const regeneratedAt = new Date(createdAt.getTime() + 14 * 60 * 1000);
+    regenerateQr(h.db, created.ride.publicId, rider, "https://corridor.example", regeneratedAt);
+    assert.equal(expireReadyRides(h.db, new Date(createdAt.getTime() + 16 * 60 * 1000)), 0);
+    assert.equal(getRide(h.db, created.ride.publicId, rider).status, "READY");
+    assert.equal(expireReadyRides(h.db, new Date(regeneratedAt.getTime() + 15 * 60 * 1000 + 1)), 1);
+    assert.equal(getRide(h.db, created.ride.publicId, rider).status, "EXPIRED");
   } finally {
     h.close();
   }

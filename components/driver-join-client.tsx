@@ -46,6 +46,8 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
   const [handoffMessage, setHandoffMessage] = useState<string | null>(null);
   const [codeExpiresAt, setCodeExpiresAt] = useState<string | null>(null);
   const driverGpsAttempted = useRef(false);
+  const pairingStatusRef = useRef<Ride["pairingStatus"] | null>(null);
+  const [pairingCancelled, setPairingCancelled] = useState(false);
   const displayDuration = useLiveDuration(ride?.startedAt ?? null, ride?.durationSeconds ?? 0, ride?.status === "ACTIVE" && connectionHealthy);
 
   useEffect(() => {
@@ -72,6 +74,7 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
         if (!active) return;
         setCode(result.pairingCode);
         setCodeExpiresAt(result.codeExpiresAt);
+        pairingStatusRef.current = "PENDING";
         sessionStorage.setItem(`corridor:joined:${publicId}`, result.pairingCode);
         setDriverSessionReady(true);
       })
@@ -88,21 +91,35 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
     try {
       const result = await corridorApi<{ ride: Ride }>(`/api/rides/${encodeURIComponent(publicId)}`);
       setRide(result.ride);
+      pairingStatusRef.current = result.ride.pairingStatus;
       setError(null);
       setConnectionHealthy(true);
       window.dispatchEvent(new Event("corridor-api-available"));
     } catch (reason) {
-      setConnectionHealthy(false);
-      setError(reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE" ? "Connection interrupted. Reconnecting…" : "This ride is not available.");
+      if (reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE") {
+        setConnectionHealthy(false);
+        setError("Connection interrupted. Reconnecting…");
+      } else if (pairingStatusRef.current === "PENDING") {
+        setRide(null);
+        setCode(null);
+        setCodeExpiresAt(null);
+        sessionStorage.removeItem(`corridor:joined:${publicId}`);
+        setPairingCancelled(true);
+        setConnectionHealthy(true);
+        setError(null);
+      } else {
+        setConnectionHealthy(false);
+        setError("This driver session is no longer available.");
+      }
     }
   }, [publicId]);
 
   useEffect(() => {
-    if (!driverSessionReady) return;
+    if (!driverSessionReady || pairingCancelled) return;
     void refresh();
     const timer = window.setInterval(() => void refresh(), 3000);
     return () => window.clearInterval(timer);
-  }, [driverSessionReady, refresh]);
+  }, [driverSessionReady, pairingCancelled, refresh]);
 
   const requestRideGps = useCallback(async () => {
     if (!navigator.geolocation) {
@@ -269,11 +286,12 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
   const header = driverHeader(ride);
   // Show the code immediately after the join write succeeds, before the first
   // status read returns. It disappears as soon as server state says PAIRED.
-  const waitingForCode = ride?.pairingStatus === "PENDING" || (ride == null && driverSessionReady && code != null);
+  const waitingForCode = !pairingCancelled && (ride?.pairingStatus === "PENDING" || (ride == null && driverSessionReady && code != null));
 
   return (
     <CorridorShell>
       <RoleMarker role="DRIVER" />
+      {pairingCancelled ? <section className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-5"><h1 className="text-lg font-semibold">Pairing cancelled</h1><p className="mt-2 text-sm leading-6 text-slate-600">The rider cancelled this pairing. They may show a new QR if they still want to travel with you.</p></section> : null}
       {ride?.status !== "ACTIVE" && !waitingForCode ? <><h1 className="mt-3 text-3xl font-semibold tracking-tight">{header.title}</h1>{header.description ? <p className="mt-3 text-sm leading-6 text-slate-600">{header.description}</p> : null}</> : null}
       {code && waitingForCode ? <section className="mt-6 rounded-2xl bg-slate-100 p-5"><h1 className="text-lg font-semibold">Tell the rider the code</h1><p className="mt-2 text-sm leading-6 text-slate-600">They should enter the four-digit code shown below.</p><div className="mt-5 rounded-xl bg-slate-950 p-5 text-center text-white"><p className="text-5xl font-semibold tracking-[0.28em]">{code}</p></div><PairingExpiry expiresAt={ride?.pairingExpiresAt ?? codeExpiresAt} /></section> : null}
       {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <section className="mt-8"><p className={`rounded-xl p-4 text-sm font-medium ${ride.gpsReadiness.driver && ride.gpsReadiness.rider ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>{ride.gpsReadiness.driver ? ride.gpsReadiness.rider ? "Both phones have a fresh location. You can begin." : "Your location is ready. Waiting for the rider." : gpsCheckMessage ?? "Checking location automatically…"}</p>{!ride.gpsReadiness.driver && !gpsCheckInFlight ? <button className="mt-3 min-h-11 rounded-xl border border-amber-700 px-4 text-sm font-semibold text-amber-900" onClick={() => { driverGpsAttempted.current = true; void requestRideGps(); }}>CHECK LOCATION</button> : null}<button className="mt-3 min-h-14 w-full rounded-xl bg-slate-950 px-5 text-base font-semibold text-white disabled:opacity-50" disabled={busy || !ride.gpsReadiness.driver || !ride.gpsReadiness.rider} onClick={begin}>{busy ? "Starting…" : "BEGIN RIDE"}</button></section> : null}
