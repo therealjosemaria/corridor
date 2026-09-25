@@ -99,7 +99,7 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
       if (reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE") {
         setConnectionHealthy(false);
         setError("Connection interrupted. Reconnecting…");
-      } else if (pairingStatusRef.current === "PENDING") {
+      } else if (pairingStatusRef.current === "PENDING" || pairingStatusRef.current === "PAIRED") {
         setRide(null);
         setCode(null);
         setCodeExpiresAt(null);
