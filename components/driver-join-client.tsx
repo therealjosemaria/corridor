@@ -35,6 +35,7 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
   const [code, setCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [paymentDetailsConfirmed, setPaymentDetailsConfirmed] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
@@ -250,6 +251,21 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
     }
   }
 
+  async function finalizeAsDriver() {
+    setBusy(true);
+    setError(null);
+    try {
+      await corridorApi(`/api/rides/${encodeURIComponent(publicId)}/driver-finalize`, { method: "POST" });
+      await refresh();
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.code === "RECOVERY_REQUIRED") setError("The rider needs to confirm the ride status before it can be finalized.");
+      else if (reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE") setError("Lime Wheels is temporarily unavailable. Please try again shortly.");
+      else setError("We could not finalize the ride. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function copyBrowserTransferLink() {
     setHandoffBusy(true);
     setHandoffMessage(null);
@@ -297,7 +313,7 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
       {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <section className="mt-6"><p className={`rounded-xl p-4 text-sm font-medium ${ride.gpsReadiness.driver && ride.gpsReadiness.rider ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>{ride.gpsReadiness.driver ? ride.gpsReadiness.rider ? "Pairing complete. Begin only when it is safe to drive." : "Your location is ready. Waiting for the rider." : gpsCheckMessage ?? "Checking location automatically…"}</p>{!ride.gpsReadiness.driver && !gpsCheckInFlight ? <button className="mt-3 min-h-11 rounded-xl border border-amber-700 px-4 text-sm font-semibold text-amber-900" onClick={() => { driverGpsAttempted.current = true; void requestRideGps(); }}>CHECK LOCATION</button> : null}<button className="mt-3 min-h-14 w-full rounded-xl bg-slate-950 px-5 text-base font-semibold text-white disabled:opacity-50" disabled={busy || !ride.gpsReadiness.driver || !ride.gpsReadiness.rider} onClick={begin}>{busy ? "Starting…" : "BEGIN RIDE"}</button></section> : null}
       {ride?.pairingStatus === "PAIRED" && ride.status === "READY" && (!ride.gpsReadiness.driver || !ride.gpsReadiness.rider) ? <section className="mt-5"><button className="min-h-11 text-sm font-medium text-slate-600 underline underline-offset-4 disabled:opacity-50" disabled={handoffBusy} onClick={copyBrowserTransferLink}>{handoffBusy ? "Creating browser link…" : "Use another browser? Copy driver link"}</button>{handoffMessage ? <p className="mt-2 break-all text-sm leading-6 text-slate-600">{handoffMessage}</p> : null}</section> : null}
       {waitingForCode ? <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">Waiting for the rider to confirm the code.</p> : null}
-      {ride?.status === "ACTIVE" ? <section className="mt-6"><RideMeter publicId={publicId} durationSeconds={displayDuration} distanceMeters={ride.distanceMeters} fareCents={ride.fareCents} connectionHealthy={connectionHealthy} /><div className="mt-4"><RideMap points={ride.points} /></div></section> : null}
+      {ride?.status === "ACTIVE" ? <section className="mt-6"><RideMeter publicId={publicId} durationSeconds={displayDuration} distanceMeters={ride.distanceMeters} fareCents={ride.fareCents} connectionHealthy={connectionHealthy} /><div className="mt-4"><RideMap points={ride.points} /></div><section className="mt-5 rounded-2xl border border-slate-200 p-5"><h2 className="text-lg font-semibold">End ride</h2><label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm leading-5 text-slate-700"><input className="mt-0.5 h-5 w-5 shrink-0 accent-blue-700" type="checkbox" checked={paymentDetailsConfirmed} onChange={(event) => setPaymentDetailsConfirmed(event.target.checked)} /><span>I have checked that the rider has my payment details.</span></label><button className="mt-5 min-h-14 w-full rounded-xl bg-blue-700 px-5 font-semibold text-white disabled:opacity-50" disabled={busy || !connectionHealthy || !paymentDetailsConfirmed} onClick={finalizeAsDriver}>{busy ? "Finalizing…" : "FINALIZE RIDE"}</button>{!connectionHealthy ? <p className="mt-3 text-sm text-red-800">Connection interrupted. Finalizing will be available when Lime Wheels reconnects.</p> : null}</section></section> : null}
       {ride?.status === "INTERRUPTED" ? <section className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-red-700">Trip interrupted</p><p className="mt-3 text-sm leading-6 text-red-900">This failure has been recorded. Lime Wheels will look into it immediately. Sorry for the inconvenience.</p>{ride.feedbackSubmitted ? <p className="mt-4 text-sm font-medium text-red-800">Your message has already been recorded. Thank you.</p> : <><p className="mt-4 text-sm leading-6 text-red-900">Would you like to tell us what happened? Your message may help us find the solution faster.</p><textarea className="mt-4 min-h-28 w-full rounded-xl border border-red-200 bg-white p-3 text-sm" maxLength={300} placeholder="Optional message (300 characters maximum)" value={feedback} onChange={(event) => setFeedback(event.target.value)} /><p className="mt-2 text-right text-xs text-red-700">{feedback.length}/300</p><button className="mt-3 min-h-12 w-full rounded-xl bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-50" disabled={feedbackBusy || !feedback.trim()} onClick={submitFeedback}>{feedbackBusy ? "Recording…" : "SUBMIT MESSAGE"}</button>{feedbackMessage ? <p className="mt-3 text-sm text-red-800">{feedbackMessage}</p> : null}</>}</section> : null}
       {error ? <p className="mt-6 rounded-lg bg-red-50 p-3 text-sm leading-6 text-red-800">{error}</p> : null}
     </CorridorShell>

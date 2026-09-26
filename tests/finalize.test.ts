@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { openDatabase } from "../server/db";
-import { beginRide, createRide, finalizeRide, findSession, getRide, initializeCoreSchema, joinRide, pairRide, recordGpsReadiness } from "../server/core";
+import { beginRide, createRide, finalizeRide, finalizeRideAsDriver, findSession, getRide, initializeCoreSchema, joinRide, pairRide, recordGpsReadiness } from "../server/core";
 
 const readinessFix = () => ({ latitude: -33.87, longitude: 151.21, recordedAt: new Date().toISOString() });
 import { publicActivity } from "../server/public-activity";
@@ -76,6 +76,24 @@ test("finalizes a cash ride without requiring a PayID", () => {
     assert.equal(completed.status, "COMPLETED");
     assert.equal(completed.driverPayId, null);
     assert.equal(completed.settlementMethod, "CASH");
+  } finally {
+    h.close();
+  }
+});
+
+test("allows the paired driver to finalize an active ride without a payment handoff", () => {
+  const h = harness();
+  try {
+    const ride = activeRide(h);
+    const completed = finalizeRideAsDriver(h.db, ride.publicId, ride.driver, new Date(Date.now() + 5 * 60 * 1000));
+    assert.equal(completed.status, "COMPLETED");
+    assert.equal(completed.driverPayId, null);
+    assert.equal(completed.settlementMethod, "NOT_RECORDED");
+    assert.ok(completed.fareCents != null);
+
+    const riderView = getRide(h.db, ride.publicId, ride.rider);
+    assert.equal(riderView.status, "COMPLETED");
+    assert.equal(riderView.driverPayId, null);
   } finally {
     h.close();
   }

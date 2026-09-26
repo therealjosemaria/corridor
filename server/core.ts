@@ -513,6 +513,27 @@ export function finalizeRide(db: Db, publicIdValue: string, rider: Session, driv
   return viewForRow(db, completed, true, now);
 }
 
+export function finalizeRideAsDriver(db: Db, publicIdValue: string, driver: Session, now = new Date()) {
+  if (driver.role !== "DRIVER") throw new Error("DRIVER_SESSION_REQUIRED");
+  const row = rideRow(db, publicIdValue);
+  if (!row || row.driver_session_id !== driver.id) throw new Error("RIDE_ACCESS_DENIED");
+  if (row.status === "COMPLETED") return viewForRow(db, row, false, now);
+  if (row.status !== "ACTIVE") throw new Error("RIDE_NOT_ACTIVE");
+  if (row.recovery_prompted_at != null && row.resumed_at == null) throw new Error("RECOVERY_REQUIRED");
+  if (!row.started_at) throw new Error("RIDE_NOT_STARTED");
+  const nowValue = nowIso(now);
+  const durationSeconds = Math.max(0, Math.floor((now.getTime() - new Date(row.started_at).getTime()) / 1000));
+  const fareCents = calculateFare(farePolicy(db, (db.prepare("SELECT fare_policy_id FROM rides WHERE id = ?").get(row.id) as { fare_policy_id: string }).fare_policy_id), row.distance_meters, durationSeconds);
+  const result = db.prepare(
+    `UPDATE rides SET status = 'COMPLETED', completed_at = ?, duration_seconds = ?, fare_cents = ?, driver_pay_id = NULL, settlement_method = 'NOT_RECORDED', last_activity_at = ?
+     WHERE id = ? AND driver_session_id = ? AND status = 'ACTIVE'`
+  ).run(nowValue, durationSeconds, fareCents, nowValue, row.id, driver.id);
+  if (result.changes !== 1) throw new Error("RIDE_FINALIZE_CONFLICT");
+  const completed = rideRow(db, publicIdValue);
+  if (!completed) throw new Error("RIDE_NOT_FOUND");
+  return viewForRow(db, completed, false, now);
+}
+
 export function riderHistory(db: Db, rider: Session) {
   if (rider.role !== "RIDER") throw new Error("RIDER_SESSION_REQUIRED");
   const rows = db.prepare("SELECT * FROM rides WHERE rider_session_id = ? ORDER BY created_at DESC LIMIT 50").all(rider.id) as RideRow[];

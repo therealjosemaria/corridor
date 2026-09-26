@@ -9,6 +9,7 @@ import {
   createDriverHandoff,
   createRide,
   driverActiveRide,
+  finalizeRideAsDriver,
   driverHistory,
   finalizeRide,
   findSession,
@@ -298,6 +299,11 @@ async function handler(req: http.IncomingMessage, res: http.ServerResponse) {
       const settlementMethod = body.settlementMethod ?? "NOT_RECORDED";
       if (typeof settlementMethod !== "string" || !(["PAYID", "CASH", "OTHER", "NOT_RECORDED"] as const).includes(settlementMethod as SettlementMethod)) throw new Error("SETTLEMENT_METHOD_INVALID");
       send(res, 200, { ride: finalizeRide(db, publicId, session ?? { id: "", role: "DRIVER" }, body.driverPayId ?? "", settlementMethod as SettlementMethod) });
+      return;
+    }
+
+    if (req.method === "POST" && parts[3] === "driver-finalize" && parts.length === 4) {
+      send(res, 200, { ride: finalizeRideAsDriver(db, publicId, session ?? { id: "", role: "RIDER" }) });
       return;
     }
 
