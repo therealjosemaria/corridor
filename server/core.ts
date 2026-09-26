@@ -133,6 +133,7 @@ function initializeSchema(db: Db) {
     const name = column.split(" ")[0];
     if (readinessColumns.length > 0 && !readinessColumns.some((existing) => existing.name === name)) db.exec(`ALTER TABLE ride_gps_readiness ADD COLUMN ${column}`);
   }
+  db.prepare("UPDATE fare_policies SET base_fare_cents = 500, minimum_fare_cents = 500 WHERE id = 'default-trial-aud'").run();
 }
 
 export function sessionCookie(token: string, secure = process.env.NODE_ENV === "production", crossSite = false) {

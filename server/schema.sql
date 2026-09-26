@@ -188,6 +188,6 @@ INSERT OR IGNORE INTO fare_policies (
   id, name, currency, base_fare_cents, per_kilometre_cents,
   per_minute_cents, minimum_fare_cents, active_from, created_at
 ) VALUES (
-  'default-trial-aud', 'Lime Wheels Trial AUD', 'AUD', 50, 40, 10, 200,
+  'default-trial-aud', 'Lime Wheels Trial AUD', 'AUD', 500, 40, 10, 500,
   '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'
 );
