@@ -4,7 +4,7 @@ This file is the durable, repository-wide source of truth for Lime Wheels. Agent
 
 ## Product
 
-Lime Wheels is a low-friction protocol for spontaneous, same-direction rides. A passenger physically encounters a willing driver, shows a ride QR code, the driver scans it, and—after both phones pass the location pre-flight—either participant may confirm it is safe and press **BEGIN RIDE**. The journey is metered and the passenger finalizes the fare. Lime Wheels initially records and explains the transaction; it does not need to dispatch drivers, match users, provide navigation, or process payment.
+Lime Wheels is a low-friction protocol for spontaneous, same-direction rides. A passenger physically encounters a willing driver, shows a ride QR code, the driver scans it, and—after both phones pass the location pre-flight—either participant may press **BEGIN RIDE** when it is safe. The journey is metered and the passenger finalizes the fare. Lime Wheels initially records and explains the transaction; it does not need to dispatch drivers, match users, provide navigation, or process payment.
 
 The first question is whether this interaction works in the real world. Optimize for speed, clarity, resilience, and minimal onboarding.
 
@@ -12,7 +12,7 @@ The first question is whether this interaction works in the real world. Optimize
 
 The key transition is:
 
-`Passenger creates ride → shows QR → driver scans → either participant confirms it is safe and presses BEGIN RIDE`
+`Passenger creates ride → shows QR → driver scans → either participant presses BEGIN RIDE when it is safe`
 
 The driver must be able to start as a guest through a lightweight web page, while the paired rider may also start once both fresh GPS pre-flights are accepted. The target interaction is:
 
