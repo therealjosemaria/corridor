@@ -92,7 +92,7 @@ function errorStatus(message: string) {
   if (message === "ADMIN_LOGIN_INVALID") return 401;
   if (message.endsWith("NOT_FOUND")) return 404;
   if (message.includes("ACCESS_DENIED") || message.includes("SESSION_REQUIRED")) return 403;
-  if (message.includes("INVALID") || message.includes("EXPIRED") || message.includes("GPS_READINESS")) return 409;
+  if (message.includes("INVALID") || message.includes("EXPIRED") || message.includes("GPS_READINESS") || message.includes("GPS_PROXIMITY")) return 409;
   if (message.includes("LOCATION_")) return 422;
   if (message.includes("NOT_READY") || message.includes("NOT_PAIRED") || message.includes("NOT_ALLOWED")) return 409;
   if (message.includes("NO_FARE_POLICY")) return 503;

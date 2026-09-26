@@ -140,6 +140,24 @@ test("permits the paired rider to begin after both location checks are ready", (
   }
 });
 
+test("rejects beginning a ride when accepted pre-flight locations are more than 250 m apart", () => {
+  const h = harness();
+  try {
+    const created = createRide(h.db, null, "https://corridor.example");
+    const rider = findSession(h.db, created.sessionToken);
+    assert.ok(rider);
+    const joined = joinRide(h.db, created.ride.publicId, qrToken(created.ride.qrUrl ?? ""), "https://corridor.example");
+    const driver = findSession(h.db, joined.sessionToken);
+    assert.ok(driver);
+    pairRide(h.db, created.ride.publicId, rider, joined.pairingCode);
+    recordGpsReadiness(h.db, created.ride.publicId, rider, "READY", 5, new Date(), { latitude: -33.87, longitude: 151.21, recordedAt: new Date().toISOString() });
+    recordGpsReadiness(h.db, created.ride.publicId, driver, "READY", 5, new Date(), { latitude: -33.87, longitude: 151.2, recordedAt: new Date().toISOString() });
+    assert.throws(() => beginRide(h.db, created.ride.publicId, driver), /GPS_PROXIMITY_REQUIRED/);
+  } finally {
+    h.close();
+  }
+});
+
 test("keeps completed driver trips private to the driver guest session", () => {
   const h = harness();
   try {

@@ -60,6 +60,7 @@ const CODE_TTL_MS = 5 * 60 * 1000;
 const READY_TTL_MS = 15 * 60 * 1000;
 const MAX_PAIRING_ATTEMPTS = 5;
 const DRIVER_HANDOFF_TTL_MS = 5 * 60 * 1000;
+const MAX_START_PROXIMITY_METERS = 250;
 
 function nowIso(now = new Date()) {
   return now.toISOString();
@@ -402,9 +403,17 @@ export function beginRide(db: Db, publicIdValue: string, participant: Session, n
   if (row.pairing_status !== "PAIRED") throw new Error("RIDE_NOT_PAIRED");
   const ready = db.prepare(`SELECT role, status, checked_at, latitude, longitude, recorded_at, received_at FROM ride_gps_readiness WHERE ride_id = ?`).all(row.id) as Array<{ role: Role; status: string; checked_at: string; latitude: number | null; longitude: number | null; recorded_at: string | null; received_at: string | null }>;
   const freshAfter = now.getTime() - 5 * 60 * 1000;
-  const hasFreshReady = (role: Role) => ready.some((item) => item.role === role && item.status === "READY" && item.latitude != null && item.longitude != null && item.recorded_at != null && item.received_at != null && new Date(item.checked_at).getTime() >= freshAfter);
-  const missingRoles = (["RIDER", "DRIVER"] as const).filter((role) => !hasFreshReady(role));
+  const freshReady = (role: Role) => ready.find((item) => item.role === role && item.status === "READY" && item.latitude != null && item.longitude != null && item.recorded_at != null && item.received_at != null && new Date(item.checked_at).getTime() >= freshAfter);
+  const missingRoles = (["RIDER", "DRIVER"] as const).filter((role) => !freshReady(role));
   if (missingRoles.length > 0) throw new Error(`GPS_READINESS_REQUIRED_${missingRoles.join("_")}`);
+  const riderReady = freshReady("RIDER")!;
+  const driverReady = freshReady("DRIVER")!;
+  const radians = Math.PI / 180;
+  const latitudeDelta = (driverReady.latitude! - riderReady.latitude!) * radians;
+  const longitudeDelta = (driverReady.longitude! - riderReady.longitude!) * radians;
+  const a = Math.sin(latitudeDelta / 2) ** 2 + Math.cos(riderReady.latitude! * radians) * Math.cos(driverReady.latitude! * radians) * Math.sin(longitudeDelta / 2) ** 2;
+  const separationMeters = 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  if (separationMeters > MAX_START_PROXIMITY_METERS) throw new Error("GPS_PROXIMITY_REQUIRED");
   if (row.status === "ACTIVE") return { publicId: publicIdValue, status: "ACTIVE" as const };
   if (row.status !== "READY") throw new Error("RIDE_NOT_READY");
   const nowValue = nowIso(now);
