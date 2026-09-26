@@ -257,7 +257,7 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
     setError(null);
     try {
       await corridorApi(`/api/rides/${encodeURIComponent(publicId)}/driver-finalize`, { method: "POST" });
-      await refresh();
+      router.replace("/history");
     } catch (reason) {
       if (reason instanceof ApiError && reason.code === "RECOVERY_REQUIRED") setError("The rider needs to confirm the ride status before it can be finalized.");
       else if (reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE") setError("Lime Wheels is temporarily unavailable. Please try again shortly.");
@@ -325,5 +325,6 @@ function driverHeader(ride: Ride | null) {
   if (!ride || ride.pairingStatus === "PENDING") return { title: "Confirm the rider", description: "Tell them the code below. They will enter it to confirm this pairing." };
   if (ride.status === "READY" && ride.pairingStatus === "PAIRED") return { title: "You are paired", description: "The rider confirmed you. Begin only when it is safe to drive." };
   if (ride.status === "ACTIVE") return { title: "Ride in progress", description: null };
+  if (ride.status === "COMPLETED") return { title: "Ride complete", description: null };
   return { title: "Trip interrupted", description: "Lime Wheels could not confirm that this trip continued." };
 }
