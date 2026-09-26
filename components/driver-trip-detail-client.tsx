@@ -19,6 +19,7 @@ type Trip = {
   durationSeconds: number;
   distanceMeters: number;
   fareCents: number | null;
+  minimumFareCents: number;
   points: Array<{ latitude: number; longitude: number; accuracyMeters: number | null; speedMps: number | null; recordedAt: string }>;
 };
 
@@ -42,7 +43,7 @@ export default function DriverTripDetailClient({ publicId }: { publicId: string 
     <CorridorShell>
       <p className="text-sm font-medium uppercase tracking-[0.18em] text-blue-700">Driver</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight">Completed trip</h1>
-      {trip ? <section className="mt-6 rounded-2xl border border-slate-200 p-4"><p className="mb-3 text-sm text-slate-600">{formatRecordTime(trip.completedAt, trip.createdAt)}</p><RideMeter publicId={trip.publicId} durationSeconds={trip.durationSeconds} distanceMeters={trip.distanceMeters} fareCents={trip.fareCents} completed /><div className="mt-4"><RideMap points={trip.points} /></div></section> : null}
+      {trip ? <section className="mt-6 rounded-2xl border border-slate-200 p-4"><p className="mb-3 text-sm text-slate-600">{formatRecordTime(trip.completedAt, trip.createdAt)}</p><RideMeter publicId={trip.publicId} durationSeconds={trip.durationSeconds} distanceMeters={trip.distanceMeters} fareCents={trip.fareCents} minimumFareCents={trip.minimumFareCents} completed /><div className="mt-4"><RideMap points={trip.points} /></div></section> : null}
       {error ? <p className="mt-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-800">{error}</p> : null}
     </CorridorShell>
   );

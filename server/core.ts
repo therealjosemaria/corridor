@@ -27,6 +27,7 @@ export type RideView = {
   distanceMeters: number;
   durationSeconds: number;
   fareCents: number | null;
+  minimumFareCents: number;
   driverPayId: string | null;
   settlementMethod: SettlementMethod;
   recoveryRequired: boolean;
@@ -221,7 +222,8 @@ function viewForRow(db: Db, row: RideRow, rider: boolean, now = new Date()): Rid
   }
   const durationSeconds = row.duration_seconds ?? (row.started_at ? Math.max(0, Math.floor(((row.completed_at ? new Date(row.completed_at) : now).getTime() - new Date(row.started_at).getTime()) / 1000)) : 0);
   const policyRow = db.prepare("SELECT fare_policy_id FROM rides WHERE id = ?").get(row.id) as { fare_policy_id: string };
-  const fareCents = row.status === "ACTIVE" ? calculateFare(farePolicy(db, policyRow.fare_policy_id), row.distance_meters, durationSeconds) : row.status === "COMPLETED" ? row.fare_cents : null;
+  const policy = farePolicy(db, policyRow.fare_policy_id);
+  const fareCents = row.status === "ACTIVE" ? calculateFare(policy, row.distance_meters, durationSeconds) : row.status === "COMPLETED" ? row.fare_cents : null;
   const riderPoints = db.prepare(
     `SELECT latitude, longitude, accuracy_meters, speed_mps, recorded_at
      FROM ride_points WHERE ride_id = ? ORDER BY recorded_at ASC, id ASC`
@@ -247,6 +249,7 @@ function viewForRow(db: Db, row: RideRow, rider: boolean, now = new Date()): Rid
     distanceMeters: row.distance_meters,
     durationSeconds,
     fareCents,
+    minimumFareCents: policy.minimumFareCents,
     driverPayId: rider ? row.driver_pay_id : null,
     settlementMethod: row.settlement_method ?? "NOT_RECORDED",
     recoveryRequired: row.status === "ACTIVE" && row.recovery_prompted_at != null && row.resumed_at == null,
