@@ -80,7 +80,7 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
       })
       .catch((reason) => {
         if (!active) return;
-        setError(reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE" ? "CORRIDOR is temporarily unavailable. Please try again shortly." : "This ride QR is expired or already in use.");
+        setError(reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE" ? "Lime Wheels is temporarily unavailable. Please try again shortly." : "This ride QR is expired or already in use.");
       });
     return () => {
       active = false;
@@ -135,7 +135,7 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
       (position) => {
         void corridorApi(`/api/rides/${encodeURIComponent(publicId)}/gps-readiness`, { method: "POST", body: JSON.stringify({ status: "READY", accuracyMeters: position.coords.accuracy, latitude: position.coords.latitude, longitude: position.coords.longitude, recordedAt: new Date(position.timestamp).toISOString() }) })
           .then(() => { setGpsCheckMessage("Location ready."); return refresh(); })
-          .catch((reason) => setGpsCheckMessage(reason instanceof ApiError && reason.code === "LOCATION_ACCURACY_REJECTED" ? "Location is not accurate enough yet. Move near a window or outdoors, then try again." : reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE" ? "CORRIDOR could not confirm this location. Check your connection, then try again." : "Location could not be confirmed by CORRIDOR. Try again."))
+          .catch((reason) => setGpsCheckMessage(reason instanceof ApiError && reason.code === "LOCATION_ACCURACY_REJECTED" ? "Location is not accurate enough yet. Move near a window or outdoors, then try again." : reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE" ? "Lime Wheels could not confirm this location. Check your connection, then try again." : "Location could not be confirmed by Lime Wheels. Try again."))
           .finally(() => setGpsCheckInFlight(false));
       },
       (positionError) => {
@@ -242,7 +242,7 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
       else if (reason instanceof ApiError && reason.code === "GPS_READINESS_REQUIRED_RIDER") setError("The rider needs to complete a fresh location check before the ride can begin.");
       else if (reason instanceof ApiError && reason.code === "GPS_READINESS_REQUIRED_RIDER_DRIVER") setError("Both phones need to complete a fresh location check before the ride can begin.");
       else if (reason instanceof ApiError && reason.code === "RIDE_BEGIN_CONFLICT") setError("The ride state changed before it could begin. The page will refresh now.");
-      else if (reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE") setError("CORRIDOR is temporarily unavailable. Please try again shortly.");
+      else if (reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE") setError("Lime Wheels is temporarily unavailable. Please try again shortly.");
       else setError(`The ride could not begin${reason instanceof ApiError ? ` (${reason.code})` : ""}. Please try again.`);
       void refresh();
     } finally {
@@ -277,7 +277,7 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
       setFeedbackMessage("Thank you. Your message has been recorded.");
       await refresh();
     } catch (reason) {
-      setFeedbackMessage(reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE" ? "CORRIDOR is unavailable. Please try again when the connection returns." : "We could not record that message.");
+      setFeedbackMessage(reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE" ? "Lime Wheels is unavailable. Please try again when the connection returns." : "We could not record that message.");
     } finally {
       setFeedbackBusy(false);
     }
@@ -298,7 +298,7 @@ export default function DriverJoinClient({ publicId, token, handoff = "" }: { pu
       {ride?.pairingStatus === "PAIRED" && ride.status === "READY" && (!ride.gpsReadiness.driver || !ride.gpsReadiness.rider) ? <section className="mt-5"><button className="min-h-11 text-sm font-medium text-slate-600 underline underline-offset-4 disabled:opacity-50" disabled={handoffBusy} onClick={copyBrowserTransferLink}>{handoffBusy ? "Creating browser link…" : "Use another browser? Copy driver link"}</button>{handoffMessage ? <p className="mt-2 break-all text-sm leading-6 text-slate-600">{handoffMessage}</p> : null}</section> : null}
       {waitingForCode ? <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">Waiting for the rider to confirm the code.</p> : null}
       {ride?.status === "ACTIVE" ? <section className="mt-6"><RideMeter publicId={publicId} durationSeconds={displayDuration} distanceMeters={ride.distanceMeters} fareCents={ride.fareCents} connectionHealthy={connectionHealthy} /><div className="mt-4"><RideMap points={ride.points} /></div></section> : null}
-      {ride?.status === "INTERRUPTED" ? <section className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-red-700">Trip interrupted</p><p className="mt-3 text-sm leading-6 text-red-900">This failure has been recorded. CORRIDOR will look into it immediately. Sorry for the inconvenience.</p>{ride.feedbackSubmitted ? <p className="mt-4 text-sm font-medium text-red-800">Your message has already been recorded. Thank you.</p> : <><p className="mt-4 text-sm leading-6 text-red-900">Would you like to tell us what happened? Your message may help us find the solution faster.</p><textarea className="mt-4 min-h-28 w-full rounded-xl border border-red-200 bg-white p-3 text-sm" maxLength={300} placeholder="Optional message (300 characters maximum)" value={feedback} onChange={(event) => setFeedback(event.target.value)} /><p className="mt-2 text-right text-xs text-red-700">{feedback.length}/300</p><button className="mt-3 min-h-12 w-full rounded-xl bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-50" disabled={feedbackBusy || !feedback.trim()} onClick={submitFeedback}>{feedbackBusy ? "Recording…" : "SUBMIT MESSAGE"}</button>{feedbackMessage ? <p className="mt-3 text-sm text-red-800">{feedbackMessage}</p> : null}</>}</section> : null}
+      {ride?.status === "INTERRUPTED" ? <section className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-red-700">Trip interrupted</p><p className="mt-3 text-sm leading-6 text-red-900">This failure has been recorded. Lime Wheels will look into it immediately. Sorry for the inconvenience.</p>{ride.feedbackSubmitted ? <p className="mt-4 text-sm font-medium text-red-800">Your message has already been recorded. Thank you.</p> : <><p className="mt-4 text-sm leading-6 text-red-900">Would you like to tell us what happened? Your message may help us find the solution faster.</p><textarea className="mt-4 min-h-28 w-full rounded-xl border border-red-200 bg-white p-3 text-sm" maxLength={300} placeholder="Optional message (300 characters maximum)" value={feedback} onChange={(event) => setFeedback(event.target.value)} /><p className="mt-2 text-right text-xs text-red-700">{feedback.length}/300</p><button className="mt-3 min-h-12 w-full rounded-xl bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-50" disabled={feedbackBusy || !feedback.trim()} onClick={submitFeedback}>{feedbackBusy ? "Recording…" : "SUBMIT MESSAGE"}</button>{feedbackMessage ? <p className="mt-3 text-sm text-red-800">{feedbackMessage}</p> : null}</>}</section> : null}
       {error ? <p className="mt-6 rounded-lg bg-red-50 p-3 text-sm leading-6 text-red-800">{error}</p> : null}
     </CorridorShell>
   );
@@ -308,5 +308,5 @@ function driverHeader(ride: Ride | null) {
   if (!ride || ride.pairingStatus === "PENDING") return { title: "Confirm the rider", description: "Tell them the code below. They will enter it to confirm this pairing." };
   if (ride.status === "READY" && ride.pairingStatus === "PAIRED") return { title: "You are paired", description: "The rider confirmed you. Begin only when it is safe to drive." };
   if (ride.status === "ACTIVE") return { title: "Ride in progress", description: null };
-  return { title: "Trip interrupted", description: "CORRIDOR could not confirm that this trip continued." };
+  return { title: "Trip interrupted", description: "Lime Wheels could not confirm that this trip continued." };
 }

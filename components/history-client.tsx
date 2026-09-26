@@ -42,7 +42,7 @@ export default function HistoryClient() {
       if (rider.status === "fulfilled") setRiderRides(rider.value.rides);
       if (driver.status === "fulfilled") setDriverTrips(driver.value.rides);
       const unavailable = results.some((result) => result.status === "rejected" && result.reason instanceof ApiError && result.reason.code === "SERVICE_UNAVAILABLE");
-      if (unavailable) setError("CORRIDOR is temporarily unavailable. Please try again shortly.");
+      if (unavailable) setError("Lime Wheels is temporarily unavailable. Please try again shortly.");
     });
     return () => { active = false; };
   }, []);

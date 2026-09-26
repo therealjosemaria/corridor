@@ -25,7 +25,7 @@ export default function RideMeter({ publicId, durationSeconds, distanceMeters, f
         <Metric value={(distanceMeters / 1000).toFixed(2)} label="km" completed={completed} />
         <Metric value={formatFare(fareCents)} label="fare" completed={completed} />
       </div>
-      {!completed && !connectionHealthy ? <p className="mt-5 text-center text-xs leading-5 text-red-200">Last known reading. It will update when CORRIDOR reconnects.</p> : null}
+      {!completed && !connectionHealthy ? <p className="mt-5 text-center text-xs leading-5 text-red-200">Last known reading. It will update when Lime Wheels reconnects.</p> : null}
     </section>
   );
 }

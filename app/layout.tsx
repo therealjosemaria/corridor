@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "CORRIDOR",
+  title: "Lime Wheels",
   description: "Same-direction rides, measured simply.",
 };
 

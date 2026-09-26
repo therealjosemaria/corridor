@@ -1,4 +1,4 @@
-# CORRIDOR Pi deployment
+# Lime Wheels Pi deployment
 
 The Raspberry Pi owns the Node API and SQLite database. The cloud frontend calls it through a dedicated HTTPS tunnel.
 
@@ -39,7 +39,7 @@ Then open `http://192.168.1.50:3000` on both phones connected to the same LAN. T
 
 ## Tunnel
 
-The existing local launcher points at port `5000` for another local application. CORRIDOR uses the dedicated port `5050` in the current Pi trial configuration. Use a dedicated CORRIDOR Cloudflare Tunnel configuration for real testing; the existing Codex/Tailscale access tunnel is not the CORRIDOR deployment.
+The existing local launcher points at port `5000` for another local application. Lime Wheels uses the dedicated port `5050` in the current Pi trial configuration. Use a dedicated Lime Wheels Cloudflare Tunnel configuration for real testing; the existing Codex/Tailscale access tunnel is not the Lime Wheels deployment.
 
 For a temporary local trial only:
 

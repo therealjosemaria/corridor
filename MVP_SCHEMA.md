@@ -1,4 +1,4 @@
-# CORRIDOR MVP Schema and Architecture Proposal
+# Lime Wheels MVP Schema and Architecture Proposal
 
 Status: **Review before implementation**
 
@@ -27,7 +27,7 @@ This document proposes the first durable data model and application boundaries. 
 | Web application | Next.js App Router 16.1.0 | Matches the existing `sydremoapp` frontend structure and can serve UI plus Node route handlers. |
 | UI runtime | React 19.2.3 | Matches both existing projects. |
 | Styling | Tailwind CSS 4.x | Matches the existing Next.js reference. |
-| Maps | Leaflet 1.9.4 + React-Leaflet 5.0.0 | Matches the existing CORRIDOR MVP implementation. |
+| Maps | Leaflet 1.9.4 + React-Leaflet 5.0.0 | Matches the existing Lime Wheels MVP implementation. |
 | Server runtime | Node.js 22.22.0 on the Pi | Already installed on the Pi; runs Next.js and the API. |
 | Database | SQLite on the Pi | Few moving parts and adequate for a single-process MVP. |
 | SQLite access | `better-sqlite3`, direct SQL, pinned lockfile | This is a Node.js adapter/binding for SQLite, not a second database. It avoids an ORM and is the stability-first choice for Node 22. Node's built-in `node:sqlite` works on this Pi but currently emits an experimental warning, so it is not the first recommendation. |
@@ -91,7 +91,7 @@ The cloud frontend should call `/api/health` before server-dependent actions and
 |---|---|---|
 | `AVAILABLE` | API responds successfully | Normal actions are enabled. |
 | `DEGRADED` | API is slow or intermittently failing | Show reconnecting status; retry safe reads; avoid duplicate writes. |
-| `UNAVAILABLE` | API cannot be reached or reports unhealthy | Show “CORRIDOR is temporarily unavailable. Please try again shortly.” Disable server-dependent actions. |
+| `UNAVAILABLE` | API cannot be reached or reports unhealthy | Show “Lime Wheels is temporarily unavailable. Please try again shortly.” Disable server-dependent actions. |
 
 When `UNAVAILABLE`, the cloud shell may still render help and previously cached non-sensitive presentation, but it must not invent QR codes, pairing codes, fares, ride states, or completion confirmations. Existing active riders see their last known local state with an explicit stale/reconnecting label.
 
@@ -322,7 +322,7 @@ All transitions must be guarded by the current database state and performed tran
 The home screen should behave like an app entry point rather than an informational marketing site:
 
 ```text
-CORRIDOR
+Lime Wheels
 
 Need a ride going your way?
 
@@ -333,17 +333,17 @@ How it works  (?)
 
 The rider then receives the QR. Explanatory help can live behind a question-mark/help action and as a compact note below the main action. A separate driver CTA is unnecessary because the driver flow starts from the scanned QR.
 
-If the API health check fails, the home page keeps the **BEGIN RIDE** entry visible but disabled and explains that CORRIDOR is temporarily unavailable. Once health recovers, the rider can try again without refreshing the whole page.
+If the API health check fails, the home page keeps the **BEGIN RIDE** entry visible but disabled and explains that Lime Wheels is temporarily unavailable. Once health recovers, the rider can try again without refreshing the whole page.
 
 ## Fare research and provisional trial policy
 
-Uber's official Australian material describes pricing as based on time and distance, with possible booking fees, tolls, surcharges, taxes, and demand-based/dynamic pricing. Uber's Sydney page currently gives an average reference of approximately A$29 for a 16-minute ride, but that is an average private ride with marketplace and operating costs, not a direct CORRIDOR target. [Uber pricing explanation](https://www.uber.com/au/en/ride/how-it-works/upfront-pricing/) [Uber Sydney reference](https://www.uber.com/au/en/r/cities/taxi/sydney-nsw-au/)
+Uber's official Australian material describes pricing as based on time and distance, with possible booking fees, tolls, surcharges, taxes, and demand-based/dynamic pricing. Uber's Sydney page currently gives an average reference of approximately A$29 for a 16-minute ride, but that is an average private ride with marketplace and operating costs, not a direct Lime Wheels target. [Uber pricing explanation](https://www.uber.com/au/en/ride/how-it-works/upfront-pricing/) [Uber Sydney reference](https://www.uber.com/au/en/r/cities/taxi/sydney-nsw-au/)
 
-NSW regulated urban taxi fares from 1 July 2025 provide a useful upper-market reference: A$5.00 flag fall, A$2.52/km for the first 12 km, and A$1.092/min waiting time when travelling under 26 km/h, before applicable surcharges. This is not a CORRIDOR pricing target because CORRIDOR has no dispatch, booking fee, platform commission, or guaranteed detour/service obligation. [IPART NSW fare report](https://www.ipart.nsw.gov.au/sites/default/files/cm9_documents/Final-Report-Maximum-fares-for-rank-and-hail-taxi-services-from-1-July-2025-May-2025.PDF)
+NSW regulated urban taxi fares from 1 July 2025 provide a useful upper-market reference: A$5.00 flag fall, A$2.52/km for the first 12 km, and A$1.092/min waiting time when travelling under 26 km/h, before applicable surcharges. This is not a Lime Wheels pricing target because Lime Wheels has no dispatch, booking fee, platform commission, or guaranteed detour/service obligation. [IPART NSW fare report](https://www.ipart.nsw.gov.au/sites/default/files/cm9_documents/Final-Report-Maximum-fares-for-rank-and-hail-taxi-services-from-1-July-2025-May-2025.PDF)
 
 The supplied historical Uber trip was 5.81 km, 19 minutes, and A$20.22. It is useful as a real-world reference but should not be treated as a current tariff.
 
-For the first low-cost, same-direction CORRIDOR trial, seed this configurable policy for review:
+For the first low-cost, same-direction Lime Wheels trial, seed this configurable policy for review:
 
 | Component | Provisional value |
 |---|---:|

@@ -330,7 +330,7 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(port, "0.0.0.0", () => {
-  console.log(`CORRIDOR API listening on http://0.0.0.0:${port}`);
+  console.log(`Lime Wheels API listening on http://0.0.0.0:${port}`);
 });
 
 function shutdown() {

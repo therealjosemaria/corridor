@@ -1,6 +1,6 @@
-# CORRIDOR
+# Lime Wheels
 
-CORRIDOR is a phone-first protocol for spontaneous same-direction rides.
+Lime Wheels is a phone-first protocol for spontaneous same-direction rides.
 
 The first vertical slice is:
 

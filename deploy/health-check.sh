@@ -6,10 +6,10 @@ response="$(curl --fail --silent --show-error --max-time 5 "${api_url%/}/api/hea
 
 case "$response" in
   *'"status":"AVAILABLE"'*)
-    printf 'CORRIDOR API available: %s\n' "$response"
+    printf 'Lime Wheels API available: %s\n' "$response"
     ;;
   *)
-    printf 'Unexpected CORRIDOR API response: %s\n' "$response" >&2
+    printf 'Unexpected Lime Wheels API response: %s\n' "$response" >&2
     exit 1
     ;;
 esac

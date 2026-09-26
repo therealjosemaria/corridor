@@ -1,4 +1,4 @@
-# CORRIDOR First Physical Trial Checklist
+# Lime Wheels First Physical Trial Checklist
 
 This checklist is for the first two-phone test. It tests the product hypothesis, not commercial readiness.
 
@@ -14,9 +14,9 @@ This checklist is for the first two-phone test. It tests the product hypothesis,
 
 ## Happy path
 
-1. Rider opens the CORRIDOR home page.
+1. Rider opens the Lime Wheels home page.
 2. Rider taps BEGIN RIDE.
-3. Confirm a fresh QR appears with the CORRIDOR wordmark underneath.
+3. Confirm a fresh QR appears with the Lime Wheels wordmark underneath.
 4. Driver scans the QR with the normal camera.
 5. Confirm the driver receives a four-digit code.
 6. Confirm the rider enters the code and sees that the driver is paired.

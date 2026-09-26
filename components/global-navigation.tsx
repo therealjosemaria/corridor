@@ -6,8 +6,8 @@ import { useEffect, useState } from "react";
 
 const navigation = [
   { href: "/", label: "Home" },
-  { href: "/history", label: "Activity" },
   { href: "/help", label: "How it works" },
+  { href: "/history", label: "Activity" },
   { href: "/admin", label: "Admin login" },
 ];
 

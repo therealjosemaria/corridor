@@ -1,5 +1,5 @@
 [Unit]
-Description=CORRIDOR authoritative API
+Description=Lime Wheels authoritative API
 After=network-online.target
 Wants=network-online.target
 

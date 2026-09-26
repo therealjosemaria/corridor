@@ -1,4 +1,4 @@
-# CORRIDOR Current Context
+# Lime Wheels Current Context
 
 This file is the working handoff for the current development cycle. It contains transient implementation context as well as links back to the durable rules in [`AGENTS.md`](AGENTS.md). Update it as work progresses; promote settled core decisions into `AGENTS.md`.
 
@@ -8,7 +8,7 @@ This file is the working handoff for the current development cycle. It contains 
 - GitHub access: private repository `therealjosemaria/corridor` exists; local `main` tracks `origin/main`.
 - Product stage: implementation handoff / pre-trial vertical slice.
 - Current objective: build and verify the smallest working `QR → Begin → GPS/timer/map/fare → PayID → Finalize → history/public activity` flow.
-- Deployment direction: cloud-hosted frontend/page shell plus Raspberry Pi as the always-on authoritative API/database host; cloud browser `/api/*` calls are proxied by Next.js to the named tunnel. Local LAN trial is configured on API port 5050.
+- Deployment direction: the public frontend is `https://www.limewheels.com` on Vercel, with a Raspberry Pi as the always-on authoritative API/database host; cloud browser `/api/*` calls are proxied by Next.js to the named tunnel. Local LAN trial is configured on API port 5050.
 - Tunnel status: the named API origin is `https://corridor-api.santacruzprimero.com`, backed by Cloudflare Tunnel `corridor-api` (`49bd0031-cd0c-4f45-81f7-d30096e46779`). The public health endpoint, CORS preflight, authenticated history request, and QR join flow have been verified externally. The Pi service is healthy on port 5050 and the tunnel route points to `127.0.0.1:5050`. Cloud browsers use the Vercel site's same-origin `/api/*` path, which Next.js forwards server-side to this origin; this avoids device-specific custom-host DNS failures. Do not revert to the old Quick Tunnel URL.
 - Initial trial assumption: rides average roughly five minutes and location samples are sent every ten seconds.
 - Final architecture: [`FINAL_ARCHITECTURE.md`](FINAL_ARCHITECTURE.md).
@@ -31,7 +31,7 @@ This file is the working handoff for the current development cycle. It contains 
 - Admin reporting: operational reports are now private behind `/admin`; guest users remain unauthenticated. The temporary admin credential is seeded from environment variables (default `admin` / `cayetano` for this controlled MVP), stored as a salted scrypt hash, and represented by a separate HttpOnly admin session cookie.
 - Outage UX decision: rider and driver clients show `Trying to reconnect` while short health/ride-state requests fail. Once the server responds, the rider explicitly confirms either that the ride is still active or that they finished; the driver then sees the authoritative resumed, rider-ended, or interrupted result. A terminal interruption offers optional driver feedback for the private admin inbox.
 - Feedback implementation decision: optional driver interruption messages are stored as plain text in SQLite, associated only with the interrupted ride, and displayed in the private admin dashboard. They are parameterized and limited to 300 characters; no email address, PayID, IP, or device identifier is collected. Existing ride metrics and GPS records are not duplicated in feedback.
-- Navigation decision: the shared app shell now uses a Felizmente-inspired global menu. Desktop shows Home, Activity, How it works, and Admin login in the top header; mobile uses a three-line hamburger that opens a sliding side drawer with large buttons. The home page no longer repeats auxiliary navigation at the bottom; its main content retains the primary BEGIN RIDE action.
+- Navigation decision: the shared app shell now uses a Felizmente-inspired global menu. Desktop shows Home, How it works, Activity, and Admin login in the top header; mobile uses a three-line hamburger that opens a sliding side drawer with large buttons. The home page no longer repeats auxiliary navigation at the bottom; its main content retains the primary BEGIN RIDE action.
 - Page hierarchy decision: Home is intentionally the exception without a blue eyebrow. Other main tabs use a blue menu-aligned eyebrow followed by a distinct black heading. Admin login presents blank username and password fields; the username is never prefilled in the UI.
 - Admin reporting decision: the dashboard's daily ride count is limited to rides completed today using `completed_at`. Its ride reports can be filtered across every ride status and sorted by created date, newest first by default.
 - Mobile session diagnosis: mobile browsers can reject the cross-site Vercel-to-Pi HttpOnly cookie even when the API request succeeds. Guest clients now retain the opaque session token returned by ride creation or QR join and send it as an authorization bearer token fallback; the server still prefers a valid cookie and enforces the same session ownership rules.
@@ -51,17 +51,17 @@ The reference frontend is `/home/jmos0905/central-hub/dave-workspace/sydremoapp`
 - Tailwind CSS with a small custom palette: navy primary (`#0f172a`), blue accent (`#1e40af`), muted blue-grey (`#64748b`).
 - Root `app/` routes, shared `components/`, and a simple responsive header/footer shell.
 - Layout style is deliberately restrained: centered max-width containers, white surfaces, light neutral borders, compact typography, and mobile-first spacing.
-- CORRIDOR should reuse these conventions, but active ride and driver-join screens should use a focused app shell without unnecessary marketing navigation or footer content.
+- Lime Wheels should reuse these conventions, but active ride and driver-join screens should use a focused app shell without unnecessary marketing navigation or footer content.
 
 ## Additional GitHub reference inspected
 
 The public Opcient project was inspected from [github.com/Opcient/opcient-website](https://github.com/Opcient/opcient-website).
 
 - It confirms the same stable baseline: Next.js `16.1.0`, React `19.2.3`, Tailwind CSS 4, TypeScript, and App Router.
-- Its flat ESLint setup imports `eslint-config-next/core-web-vitals` and `eslint-config-next/typescript` directly; CORRIDOR now follows this pattern.
+- Its flat ESLint setup imports `eslint-config-next/core-web-vitals` and `eslint-config-next/typescript` directly; Lime Wheels now follows this pattern.
 - Its `prettier.config.mjs`, metadata setup, `app/` route layout, and simple `Header`/`Footer` components are useful structural references.
-- Its public website shell is appropriate for informational pages, but CORRIDOR's rider, driver, and active-meter pages must remain focused, phone-first application screens.
-- It is a reference only; CORRIDOR does not copy Opcient branding, content, or business logic.
+- Its public website shell is appropriate for informational pages, but Lime Wheels's rider, driver, and active-meter pages must remain focused, phone-first application screens.
+- It is a reference only; Lime Wheels does not copy Opcient branding, content, or business logic.
 
 ## Final architecture (implemented, pending physical trial)
 
@@ -129,7 +129,7 @@ The concrete technology versions and repository layout are recorded in [`FINAL_A
 ### Already defined
 
 - Product hypothesis and low-friction guest-first flow.
-- QR presentation: standard QR with `CORRIDOR` underneath.
+- QR presentation: standard QR with `Lime Wheels` underneath.
 - Two-sided QR pairing with a driver-generated four-digit code entered by the passenger.
 - Server-owned ride state and restart recovery direction.
 - Guest sessions, fresh ride IDs, privacy boundary, fare semantics, and external payment handoff.
@@ -150,11 +150,11 @@ The concrete technology versions and repository layout are recorded in [`FINAL_A
 
 ### Current status
 
-The product structure is sufficiently defined to continue implementation. Phase 2 provides guest sessions and pairing; Phase 3 provides server-filtered GPS, distance, fare, active meter, and map; Phase 4 provides external PayID capture, normal completion, rider history, and sanitized public activity; Phase 5 provides persisted heartbeat recovery, rider resume/interrupt decisions, timeout interruption, and explicit UI states. Deployment instructions, API/web systemd units, environment template, and health check are now in `deploy/`. The CORRIDOR API is healthy on port 5050 and the optional LAN frontend is healthy on port 3000; the next step is a dedicated tunnel, followed by the physical trial.
+The product structure is sufficiently defined to continue implementation. Phase 2 provides guest sessions and pairing; Phase 3 provides server-filtered GPS, distance, fare, active meter, and map; Phase 4 provides external PayID capture, normal completion, rider history, and sanitized public activity; Phase 5 provides persisted heartbeat recovery, rider resume/interrupt decisions, timeout interruption, and explicit UI states. Deployment instructions, API/web systemd units, environment template, and health check are now in `deploy/`. The Lime Wheels API is healthy on port 5050 and the optional LAN frontend is healthy on port 3000; the next step is a dedicated tunnel, followed by the physical trial.
 
 ## QR branding direction (proposed)
 
-The attached concept uses a 12-sided outer ring and a 12-point CORRIDOR `C`. The QR should remain a standards-compliant QR matrix; the distinctive geometry should be used as a branded carrier around it and, only if scan testing supports it, as a small central logo treatment.
+The attached concept uses a 12-sided outer ring and a 12-point Lime Wheels `C`. The QR should remain a standards-compliant QR matrix; the distinctive geometry should be used as a branded carrier around it and, only if scan testing supports it, as a small central logo treatment.
 
 Constraints for the MVP QR:
 
@@ -164,9 +164,9 @@ Constraints for the MVP QR:
 - Use high error correction if a central logo covers any modules.
 - Do not make every QR module arbitrarily rounded or decorative until real-device scans pass.
 - Test the rider-held QR at phone-camera distance, low light, glare, motion, and different screen brightnesses.
-- The branding signals “CORRIDOR ride request”; it is not a security mechanism. The HTTPS domain and opaque token remain the trust signals.
+- The branding signals “Lime Wheels ride request”; it is not a security mechanism. The HTTPS domain and opaque token remain the trust signals.
 
-The selected MVP presentation is option B from the concept sheet: a standard black-and-white QR with the `CORRIDOR` wordmark directly underneath. The 12-sided logo geometry is deferred; a central logo or framed variant can be tested later only if scan reliability remains strong.
+The selected MVP presentation is option B from the concept sheet: a standard black-and-white QR with the `Lime Wheels` wordmark directly underneath. The 12-sided logo geometry is deferred; a central logo or framed variant can be tested later only if scan reliability remains strong.
 
 ### Leaflet reference inspected
 
@@ -174,7 +174,7 @@ The existing implementation is `/home/jmos0905/central-hub/dave-workspace/mvp-fr
 
 - It is a Create React App frontend using React 19, Leaflet 1.9, and `react-leaflet` 5.
 - Useful pieces include `MapContainer`, `TileLayer`, `Polyline`, `CircleMarker`, `Marker`, Haversine distance, and bearing/path helpers.
-- Its current map data is demo/static: fixed coordinates, corridors, representative cars, and animated flow. CORRIDOR should reuse the rendering approach but replace those values with the server-backed accepted ride points.
+- Its current map data is demo/static: fixed coordinates, corridors, representative cars, and animated flow. Lime Wheels should reuse the rendering approach but replace those values with the server-backed accepted ride points.
 - The Leaflet map should be a client-only component when moved into the Next.js frontend.
 
 ### Hosting assessment
@@ -197,11 +197,11 @@ The current environment is the Raspberry Pi itself:
 - Swap: 2 GB zram
 - Current load at check time: low
 
-This is more than enough for the first low-traffic CORRIDOR backend. The storage capacity is comfortable for ride records and GPS points, but the boot device is a microSD card; write volume, backups, and eventual USB/SSD migration should be considered before sustained production use.
+This is more than enough for the first low-traffic Lime Wheels backend. The storage capacity is comfortable for ride records and GPS points, but the boot device is a microSD card; write volume, backups, and eventual USB/SSD migration should be considered before sustained production use.
 
 An existing Cloudflare Tunnel launcher is present at `/home/jmos0905/services/cloudflared/cloudflared.sh`, configured to expose `localhost:5000`. At the time of inspection no process was listening on port 5000 and the tunnel was not active. Phones outside the Pi's local network will need a working tunnel, public reverse proxy, or other reachable HTTPS endpoint.
 
-The tunnel being used for Codex/Tailscale phone access is not evidence for CORRIDOR capacity. It has been stable in single-user testing, but multi-user tunnel behavior must be measured separately once the CORRIDOR server is running.
+The tunnel being used for Codex/Tailscale phone access is not evidence for Lime Wheels capacity. It has been stable in single-user testing, but multi-user tunnel behavior must be measured separately once the Lime Wheels server is running.
 
 For the current experiment, automated backup infrastructure is deferred because the Pi has ample free storage. Local database snapshots can be added later. Free disk space is capacity, not a backup: protection from microSD failure or accidental deletion will eventually require a second copy on separate storage.
 
@@ -245,7 +245,7 @@ Vercel documents Hobby as personal/non-commercial use only. A private founder te
 
 The stable product and architecture decisions are in [`AGENTS.md`](AGENTS.md). In brief:
 
-1. Physical-world matching comes first; CORRIDOR does not dispatch or match rides.
+1. Physical-world matching comes first; Lime Wheels does not dispatch or match rides.
 2. The driver joins as a guest by scanning a passenger QR and presses **BEGIN RIDE**.
 3. The server owns authoritative ride state: `READY → ACTIVE → COMPLETED`, with eventual `EXPIRED` cleanup.
 4. Each ride has a fresh random internal identity and unrelated public ride alias.

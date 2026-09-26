@@ -1,5 +1,5 @@
 [Unit]
-Description=CORRIDOR phone web trial frontend
+Description=Lime Wheels phone web trial frontend
 After=network-online.target corridor-api.service
 Wants=network-online.target
 

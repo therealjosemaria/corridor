@@ -1,18 +1,18 @@
-# CORRIDOR Final MVP Architecture
+# Lime Wheels Final MVP Architecture
 
 Status: **Implementation handoff**  
 Scope: **smallest coherent phone-first vertical slice**
 
-This is the implementation blueprint for the first CORRIDOR experiment. It turns the durable product rules in [AGENTS.md](AGENTS.md) and the table proposal in [MVP_SCHEMA.md](MVP_SCHEMA.md) into one concrete structure. It deliberately leaves future marketplace, account, payment, and scaling work out of the MVP.
+This is the implementation blueprint for the first Lime Wheels experiment. It turns the durable product rules in [AGENTS.md](AGENTS.md) and the table proposal in [MVP_SCHEMA.md](MVP_SCHEMA.md) into one concrete structure. It deliberately leaves future marketplace, account, payment, and scaling work out of the MVP.
 
 ## 1. MVP outcome
 
 The MVP is complete when two real phones in a moving vehicle can perform this flow:
 
 ```text
-Rider opens CORRIDOR
+Rider opens Lime Wheels
   → BEGIN RIDE
-  → QR appears with CORRIDOR wordmark underneath
+  → QR appears with Lime Wheels wordmark underneath
   → Driver scans with normal camera
   → Driver receives a four-digit code
   → Driver tells code to rider
@@ -62,7 +62,7 @@ Cloudflare Tunnel or equivalent
         │
         ▼
 Raspberry Pi
-  ├── Node.js CORRIDOR API
+  ├── Node.js Lime Wheels API
   ├── SQLite database on local disk
   └── restart recovery / heartbeat
 ```
@@ -77,7 +77,7 @@ Rules:
 6. Ride operations are short HTTP requests. No request remains open for the duration of a ride.
 7. The tunnel should expose only the API origin and should use HTTPS, restrictive origin checks, and rate limits.
 
-The existing Codex/Tailscale tunnel is not automatically the CORRIDOR tunnel. Create and measure a dedicated reachable API path when implementation begins.
+The existing Codex/Tailscale tunnel is not automatically the Lime Wheels tunnel. Create and measure a dedicated reachable API path when implementation begins.
 
 ## 4. Repository layout
 
@@ -158,7 +158,7 @@ Design and test portrait widths around 320–430px first. Desktop is secondary.
 | Route | Purpose |
 |---|---|
 | `/` | App-like rider entry point and service status |
-| `/help` | Short explanation of what CORRIDOR is and how QR pairing works |
+| `/help` | Short explanation of what Lime Wheels is and how QR pairing works |
 | `/ride/[publicId]` | Rider QR, pairing entry, meter, map, PayID, finalization, recovery |
 | `/join/[publicId]` | Driver QR landing, pairing code display, `BEGIN RIDE` |
 | `/driver/trips` | Driver guest-session completed-trip history after rider finalization |
@@ -168,7 +168,7 @@ Design and test portrait widths around 320–430px first. Desktop is secondary.
 Home content should be approximately:
 
 ```text
-CORRIDOR
+Lime Wheels
 
 Need a ride going your way?
 
@@ -338,7 +338,7 @@ commission:      A$0.00
 surge:           disabled
 ```
 
-Store money as integer cents. The ride stores the policy reference used for its calculation. The UI label is always `FARE`; external PayID payment is not verified by CORRIDOR.
+Store money as integer cents. The ride stores the policy reference used for its calculation. The UI label is always `FARE`; external PayID payment is not verified by Lime Wheels.
 
 ## 10. Interruption and availability behavior
 
@@ -347,7 +347,7 @@ Store money as integer cents. The ride stores the policy reference used for its 
 The cloud page remains reachable but shows:
 
 ```text
-CORRIDOR is temporarily unavailable.
+Lime Wheels is temporarily unavailable.
 Please try again shortly.
 ```
 

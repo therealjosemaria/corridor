@@ -4,5 +4,5 @@ import db from "./db";
 
 const schema = readFileSync(path.join(process.cwd(), "server", "schema.sql"), "utf8");
 db.exec(schema);
-console.log("CORRIDOR SQLite schema is ready.");
+console.log("Lime Wheels SQLite schema is ready.");
 db.close();

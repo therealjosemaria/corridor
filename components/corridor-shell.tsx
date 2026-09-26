@@ -8,7 +8,7 @@ export default function CorridorShell({ children }: { children: ReactNode }) {
       <div className="mx-auto min-h-screen w-full max-w-md bg-white px-5 py-6 shadow-sm sm:px-7 lg:max-w-5xl lg:px-10 lg:py-8">
         <div className="relative z-[1002] mb-8 border-b border-slate-100 pb-5">
           <div className="flex items-center justify-between gap-4">
-            <Link className="relative z-50 text-xl font-semibold tracking-[0.2em] text-slate-900" href="/">CORRIDOR</Link>
+            <Link className="relative z-50 text-xl font-semibold tracking-[0.2em] text-slate-900" href="/">Lime Wheels</Link>
             <GlobalNavigation />
           </div>
         </div>

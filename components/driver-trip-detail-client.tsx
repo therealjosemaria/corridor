@@ -35,7 +35,7 @@ export default function DriverTripDetailClient({ publicId }: { publicId: string 
         }
         setTrip(result.ride);
       })
-      .catch((reason) => setError(reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE" ? "CORRIDOR is temporarily unavailable. Please try again shortly." : "This completed trip is not available on this device."));
+      .catch((reason) => setError(reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE" ? "Lime Wheels is temporarily unavailable. Please try again shortly." : "This completed trip is not available on this device."));
   }, [publicId]);
 
   return (

@@ -7,7 +7,7 @@ import { ApiError, corridorApi } from "@/lib/api-client";
 type CreateResponse = { sessionToken?: string; existing: boolean; ride: { publicId: string; qrUrl: string | null } };
 type ExistingRide = { publicId: string; status: "READY" | "ACTIVE" | "COMPLETED" | "INTERRUPTED" | "EXPIRED" };
 type ExistingDriverRide = { publicId: string; status: "READY" | "ACTIVE" } | null;
-const SERVICE_UNAVAILABLE_MESSAGE = "CORRIDOR is temporarily unavailable. Please try again shortly.";
+const SERVICE_UNAVAILABLE_MESSAGE = "Lime Wheels is temporarily unavailable. Please try again shortly.";
 
 export default function HomeClient() {
   const [busy, setBusy] = useState(false);
