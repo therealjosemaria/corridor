@@ -59,6 +59,9 @@ function report(db: Db, ride: AdminRideRow, now: Date) {
 }
 
 export function adminDashboard(db: Db, now = new Date()) {
+  const activePolicyRow = db.prepare("SELECT id FROM fare_policies WHERE active_from <= ? AND (active_to IS NULL OR active_to > ?) ORDER BY active_from DESC LIMIT 1").get(now.toISOString(), now.toISOString()) as { id: string } | undefined;
+  if (!activePolicyRow) throw new Error("NO_FARE_POLICY");
+  const activePolicy = farePolicy(db, activePolicyRow.id);
   const rows = db.prepare(
     `SELECT r.id, r.public_id, r.status, r.pairing_status, r.created_at, r.started_at,
             r.completed_at, r.last_activity_at, r.last_location_at, r.distance_meters,
@@ -88,6 +91,14 @@ export function adminDashboard(db: Db, now = new Date()) {
     activeRides: active,
     reports,
     feedback,
+    farePolicy: {
+      currency: activePolicy.currency,
+      baseFareCents: activePolicy.baseFareCents,
+      minimumFareCents: activePolicy.minimumFareCents,
+      perKilometreCents: activePolicy.perKilometreCents,
+      perMinuteCents: activePolicy.perMinuteCents,
+      roundingIncrementCents: 10,
+    },
   };
 }
 

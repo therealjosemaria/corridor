@@ -39,6 +39,7 @@ test("admin dashboard reports active rides privately with current calculated far
   const h = harness();
   try {
     const dashboard = adminDashboard(h.db, new Date("2026-09-23T00:00:00.000Z"));
+    assert.deepEqual(dashboard.farePolicy, { currency: "AUD", baseFareCents: 500, minimumFareCents: 500, perKilometreCents: 40, perMinuteCents: 10, roundingIncrementCents: 10 });
     assert.equal(dashboard.summary.activeNow, 0);
     assert.deepEqual(dashboard.activeRides, []);
     assert.deepEqual(dashboard.reports, []);
