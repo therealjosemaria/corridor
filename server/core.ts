@@ -393,11 +393,12 @@ export function pairRide(db: Db, publicIdValue: string, rider: Session, code: st
   return { publicId: publicIdValue, pairingStatus: "PAIRED" as const };
 }
 
-export function beginRide(db: Db, publicIdValue: string, driver: Session, now = new Date()) {
-  if (driver.role !== "DRIVER") throw new Error("DRIVER_SESSION_REQUIRED");
+export function beginRide(db: Db, publicIdValue: string, participant: Session, now = new Date()) {
   const row = rideRow(db, publicIdValue);
   const pending = row ? activeAttempt(db, row.id) : undefined;
-  if (!row || (row.driver_session_id !== driver.id && pending?.driver_session_id !== driver.id)) throw new Error("RIDE_ACCESS_DENIED");
+  const isRider = participant.role === "RIDER" && row?.rider_session_id === participant.id;
+  const isDriver = participant.role === "DRIVER" && (row?.driver_session_id === participant.id || pending?.driver_session_id === participant.id);
+  if (!row || (!isRider && !isDriver)) throw new Error("RIDE_ACCESS_DENIED");
   if (row.pairing_status !== "PAIRED") throw new Error("RIDE_NOT_PAIRED");
   const ready = db.prepare(`SELECT role, status, checked_at, latitude, longitude, recorded_at, received_at FROM ride_gps_readiness WHERE ride_id = ?`).all(row.id) as Array<{ role: Role; status: string; checked_at: string; latitude: number | null; longitude: number | null; recorded_at: string | null; received_at: string | null }>;
   const freshAfter = now.getTime() - 5 * 60 * 1000;

@@ -4,7 +4,7 @@ This file is the durable, repository-wide source of truth for Lime Wheels. Agent
 
 ## Product
 
-Lime Wheels is a low-friction protocol for spontaneous, same-direction rides. A passenger physically encounters a willing driver, shows a ride QR code, the driver scans it and presses **BEGIN RIDE**, the journey is metered, and the passenger finalizes the fare. Lime Wheels initially records and explains the transaction; it does not need to dispatch drivers, match users, provide navigation, or process payment.
+Lime Wheels is a low-friction protocol for spontaneous, same-direction rides. A passenger physically encounters a willing driver, shows a ride QR code, the driver scans it, and—after both phones pass the location pre-flight—either participant may confirm it is safe and press **BEGIN RIDE**. The journey is metered and the passenger finalizes the fare. Lime Wheels initially records and explains the transaction; it does not need to dispatch drivers, match users, provide navigation, or process payment.
 
 The first question is whether this interaction works in the real world. Optimize for speed, clarity, resilience, and minimal onboarding.
 
@@ -12,9 +12,9 @@ The first question is whether this interaction works in the real world. Optimize
 
 The key transition is:
 
-`Passenger creates ride → shows QR → driver scans → driver presses BEGIN RIDE`
+`Passenger creates ride → shows QR → driver scans → either participant confirms it is safe and presses BEGIN RIDE`
 
-The driver must be able to start as a guest through a lightweight web page. The target interaction is:
+The driver must be able to start as a guest through a lightweight web page, while the paired rider may also start once both fresh GPS pre-flights are accepted. The target interaction is:
 
 `SCAN → BEGIN RIDE`
 
@@ -41,7 +41,7 @@ Passenger initiates ride
   → driver shows/tells the four-digit code
   → passenger enters the code
   → server verifies and binds the driver session
-  → driver sees BEGIN RIDE
+  → both phones pass fresh GPS pre-flight and either participant may press BEGIN RIDE
 ```
 
 This direction is intentional: the driver does not need to type while preparing to drive, and the passenger retains final authority over which scanned driver is paired. The code is a minimal proximity/pairing check, not identity authentication. It must be short-lived, attempt-limited, rate-limited, invalidated after successful pairing, and never placed in the QR URL or public response.

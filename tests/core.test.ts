@@ -122,6 +122,24 @@ test("consumes QR once, pairs only after rider code confirmation, then permits d
   }
 });
 
+test("permits the paired rider to begin after both location checks are ready", () => {
+  const h = harness();
+  try {
+    const created = createRide(h.db, null, "https://corridor.example");
+    const rider = findSession(h.db, created.sessionToken);
+    assert.ok(rider);
+    const joined = joinRide(h.db, created.ride.publicId, qrToken(created.ride.qrUrl ?? ""), "https://corridor.example");
+    const driver = findSession(h.db, joined.sessionToken);
+    assert.ok(driver);
+    pairRide(h.db, created.ride.publicId, rider, joined.pairingCode);
+    recordGpsReadiness(h.db, created.ride.publicId, rider, "READY", 5, new Date(), readinessFix());
+    recordGpsReadiness(h.db, created.ride.publicId, driver, "READY", 5, new Date(), readinessFix());
+    assert.equal(beginRide(h.db, created.ride.publicId, rider).status, "ACTIVE");
+  } finally {
+    h.close();
+  }
+});
+
 test("keeps completed driver trips private to the driver guest session", () => {
   const h = harness();
   try {

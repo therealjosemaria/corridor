@@ -51,6 +51,7 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
   const [ride, setRide] = useState<Ride | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [safeToBeginConfirmed, setSafeToBeginConfirmed] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -270,6 +271,23 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
     }
   }
 
+  async function begin() {
+    setBusy(true);
+    setError(null);
+    try {
+      await corridorApi(`/api/rides/${encodeURIComponent(publicId)}/begin`, { method: "POST" });
+      await refresh();
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.code === "GPS_READINESS_REQUIRED_DRIVER") setError("The driver needs to complete a fresh location check before the ride can begin.");
+      else if (reason instanceof ApiError && reason.code === "GPS_READINESS_REQUIRED_RIDER_DRIVER") setError("Both phones need to complete a fresh location check before the ride can begin.");
+      else if (reason instanceof ApiError && reason.code === "SERVICE_UNAVAILABLE") setError("Lime Wheels is temporarily unavailable. Please try again shortly.");
+      else setError("The ride could not begin. Please try again.");
+      void refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function finalize() {
     setBusy(true);
     setError(null);
@@ -333,7 +351,7 @@ export default function RiderRideClient({ publicId }: { publicId: string }) {
 
       {qr && ride?.status === "READY" && ride.pairingStatus === "UNPAIRED" ? <div className="mt-6"><RideQr value={qr} /></div> : null}
       {ride?.pairingStatus === "PENDING" ? <section className="mt-6 rounded-2xl bg-slate-100 p-5"><h2 className="text-lg font-semibold">Enter the driver code</h2><p className="mt-2 text-sm leading-6 text-slate-600">The driver should tell you the four-digit code shown on their phone.</p><PairingExpiry expiresAt={ride.pairingExpiresAt} /><input className="mt-4 h-14 w-full rounded-xl border border-slate-300 px-4 text-center text-2xl tracking-[0.5em]" inputMode="numeric" maxLength={4} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 4))} aria-label="Four-digit driver code" /><button className="mt-4 min-h-14 w-full rounded-xl bg-slate-950 px-5 font-semibold text-white disabled:opacity-50" disabled={busy || code.length !== 4} onClick={pair}>CONFIRM PAIRING</button><button className="mt-4 min-h-11 w-full text-sm font-medium text-slate-600 underline underline-offset-4 disabled:opacity-50" disabled={busy} onClick={regenerate}>Plans changed? Cancel pairing and start again</button></section> : null}
-      {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <section className={`mt-6 rounded-xl p-4 text-sm font-medium ${ride.gpsReadiness.rider ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}><p>{ride.gpsReadiness.rider ? "Location ready. Waiting for the driver to begin." : gpsCheckMessage ?? "Checking location automatically…"}</p>{!ride.gpsReadiness.rider && !gpsCheckInFlight ? <button className="mt-3 min-h-11 rounded-lg border border-amber-700 px-4 text-xs font-semibold" onClick={() => { riderGpsAttempted.current = true; void requestRideGps(); }}>CHECK LOCATION</button> : null}</section> : null}
+      {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <section className={`mt-6 rounded-xl p-4 text-sm font-medium ${ride.gpsReadiness.rider ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}><p>{ride.gpsReadiness.rider ? ride.gpsReadiness.driver ? "Both phones have a fresh location. You can begin." : "Your location is ready. Waiting for the driver." : gpsCheckMessage ?? "Checking location automatically…"}</p>{!ride.gpsReadiness.rider && !gpsCheckInFlight ? <button className="mt-3 min-h-11 rounded-lg border border-amber-700 px-4 text-xs font-semibold" onClick={() => { riderGpsAttempted.current = true; void requestRideGps(); }}>CHECK LOCATION</button> : null}{ride.gpsReadiness.rider && ride.gpsReadiness.driver ? <section className="mt-5 rounded-2xl border border-emerald-200 bg-white p-5 text-slate-950"><h2 className="text-lg font-semibold">Begin ride</h2><label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm leading-5 text-slate-700"><input className="mt-0.5 h-5 w-5 shrink-0 accent-blue-700" type="checkbox" checked={safeToBeginConfirmed} onChange={(event) => setSafeToBeginConfirmed(event.target.checked)} /><span>I have checked that it is safe to begin the ride.</span></label><button className="mt-5 min-h-14 w-full rounded-xl bg-blue-700 px-5 font-semibold text-white disabled:opacity-50" disabled={busy || !safeToBeginConfirmed} onClick={begin}>{busy ? "Starting…" : "BEGIN RIDE"}</button></section> : null}</section> : null}
       {ride?.pairingStatus === "PAIRED" && ride.status === "READY" ? <button className="mt-5 w-full text-sm font-medium text-slate-600 underline underline-offset-4" disabled={busy} onClick={regenerate}>Use a different driver? Generate a new QR</button> : null}
       {ride?.recoveryRequired ? <section className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 p-5"><p className="text-sm font-semibold uppercase tracking-[0.16em] text-amber-800">Connection interrupted</p><p className="mt-3 text-sm leading-6 text-amber-900">The server restarted while this ride was active. Is the ride still happening?</p><div className="mt-4 grid grid-cols-2 gap-3"><button className="min-h-12 rounded-xl bg-slate-950 px-3 text-sm font-semibold text-white disabled:opacity-50" disabled={busy} onClick={resume}>RESUME RIDE</button><button className="min-h-12 rounded-xl border border-amber-700 px-3 text-sm font-semibold text-amber-900 disabled:opacity-50" disabled={busy} onClick={interrupt}>END AS INTERRUPTED</button></div></section> : null}
 
