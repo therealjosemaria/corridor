@@ -3,12 +3,11 @@ type RideMeterProps = {
   durationSeconds: number;
   distanceMeters: number;
   fareCents: number | null;
-  minimumFareCents?: number;
   connectionHealthy?: boolean;
   completed?: boolean;
 };
 
-export default function RideMeter({ publicId, durationSeconds, distanceMeters, fareCents, minimumFareCents, connectionHealthy = true, completed = false }: RideMeterProps) {
+export default function RideMeter({ publicId, durationSeconds, distanceMeters, fareCents, connectionHealthy = true, completed = false }: RideMeterProps) {
   const live = !completed && connectionHealthy;
   const status = completed ? "Ride complete" : live ? "Ride in progress" : "Trying to reconnect";
 
@@ -26,7 +25,6 @@ export default function RideMeter({ publicId, durationSeconds, distanceMeters, f
         <Metric value={(distanceMeters / 1000).toFixed(2)} label="km" completed={completed} />
         <Metric value={formatFare(fareCents)} label="fare" completed={completed} />
       </div>
-      {minimumFareCents != null ? <p className={`mt-4 text-center text-xs ${completed ? "text-slate-500" : "text-slate-400"}`}>Minimum fare {formatFare(minimumFareCents)}</p> : null}
       {!completed && !connectionHealthy ? <p className="mt-5 text-center text-xs leading-5 text-red-200">Last known reading. It will update when Lime Wheels reconnects.</p> : null}
     </section>
   );
