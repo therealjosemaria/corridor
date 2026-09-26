@@ -45,9 +45,11 @@ test("calculates configurable fare in integer cents and applies the minimum", ()
   const h = harness();
   try {
     const policy = farePolicy(h.db, "default-trial-aud");
+    assert.equal(calculateFare(policy, 0, 24), 500);
+    assert.equal(calculateFare(policy, 0, 60), 510);
     assert.equal(calculateFare(policy, 2000, 300), 630);
     assert.equal(calculateFare(policy, 5000, 600), 800);
-    assert.equal(calculateFare(policy, 5810, 1140), 922);
+    assert.equal(calculateFare(policy, 5810, 1140), 920);
   } finally {
     h.close();
   }

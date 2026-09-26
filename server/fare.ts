@@ -35,5 +35,6 @@ export function farePolicy(db: Db, policyId: string): FarePolicy {
 export function calculateFare(policy: FarePolicy, distanceMeters: number, durationSeconds: number) {
   const distanceFare = (distanceMeters / 1000) * policy.perKilometreCents;
   const timeFare = (durationSeconds / 60) * policy.perMinuteCents;
-  return Math.max(policy.minimumFareCents, Math.round(policy.baseFareCents + distanceFare + timeFare));
+  const rawFare = Math.max(policy.minimumFareCents, policy.baseFareCents + distanceFare + timeFare);
+  return Math.floor(rawFare / 10) * 10;
 }

@@ -116,6 +116,8 @@ baseFare + distance × distanceRate + duration × timeRate
 
 with a configurable minimum fare. Do not hard-wire business policy into UI or domain logic.
 
+For the cash-first trial, calculated fares are rounded down to 10-cent increments before display and finalization. This keeps the live meter and recorded handoff amount consistent and avoids one-cent cash amounts.
+
 Lime Wheels calculates a **FARE**; it does not know whether an external bank transfer completed. Never label an unverified amount as `PAID`, `REVENUE`, or equivalent.
 
 At finalization, the rider may select `PayID`, `Cash`, or leave the settlement method unrecorded. The paired driver may also finalize an active ride when the rider cannot, but that driver path records no settlement method or PayID. Before the driver can finalize, they must manually confirm that they checked the rider has their payment details; that local acknowledgement is not evidence that a payment occurred. For PayID, offer `Mobile`, `Email`, and `Other` (for example an ABN or organisation identifier) as an input aid; Lime Wheels does not verify the PayID recipient. PayID is optional; when supplied, it is kept privately with the ride and the completed screen provides individually copyable PayID, fare, description, and ride-reference values for the banking app. After finalization, keep the rider on that completed ride so those values remain immediately available; use a short transient confirmation after each copy action. The selected settlement method is only a recorded handoff preference: it never means payment was verified. Investigate banking deep links only as an enhancement; fallback copy actions must remain excellent. Never publish PayIDs or phone numbers.
