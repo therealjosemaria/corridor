@@ -347,10 +347,11 @@ For the first low-cost, same-direction Lime Wheels trial, seed this configurable
 
 | Component | Provisional value |
 |---|---:|
-| Base fare | A$0.50 |
+| Base fare | A$5.00 |
 | Distance rate | A$0.40/km |
 | Time rate | A$0.10/minute |
-| Minimum fare | A$2.00 |
+| Minimum fare | A$5.00 |
+| Cash rounding | Down to the nearest A$0.10 |
 | Platform commission | A$0 |
 | Surge/demand pricing | Disabled |
 | Tolls | Not included in first trial; avoid toll routes |
@@ -359,11 +360,11 @@ Example outputs:
 
 | Ride example | Calculation | Provisional fare |
 |---|---|---:|
-| 5 minutes, 2 km | 0.50 + 0.80 + 0.50 = 1.80, then minimum | A$2.00 |
-| 10 minutes, 5 km | 0.50 + 2.00 + 1.00 | A$3.50 |
-| Supplied sample: 19 minutes, 5.81 km | 0.50 + 2.32 + 1.90 | A$4.72 |
+| 5 minutes, 2 km | 5.00 + 0.80 + 0.50 | A$6.30 |
+| 10 minutes, 5 km | 5.00 + 2.00 + 1.00 | A$8.00 |
+| Supplied sample: 19 minutes, 5.81 km | 5.00 + 2.32 + 1.90 = 9.22, rounded down | A$9.20 |
 
-This is deliberately a transparent experiment, not a claim that A$4.72 is a sustainable commercial price for a 19-minute Sydney ride. The fare policy must remain configurable and should be revised after observing driver willingness, fuel/vehicle costs, and actual short-trip behavior. All calculated amounts remain `FARE`, not `PAID` or revenue.
+This is deliberately a transparent experiment, not a claim that A$9.20 is a sustainable commercial price for a 19-minute Sydney ride. The fare policy must remain configurable and should be revised after observing driver willingness, fuel/vehicle costs, and actual short-trip behavior. All calculated amounts remain `FARE`, not `PAID` or revenue.
 
 ## READY expiry clarification
 

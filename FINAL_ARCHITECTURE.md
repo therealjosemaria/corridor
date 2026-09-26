@@ -330,15 +330,15 @@ The client displays the accepted points as a small Leaflet polyline. No destinat
 Initial configurable trial policy:
 
 ```text
-base fare:       A$0.50
+base fare:       A$5.00
 distance rate:   A$0.40/km
 time rate:       A$0.10/minute
-minimum fare:    A$2.00
+minimum fare:    A$5.00
 commission:      A$0.00
 surge:           disabled
 ```
 
-Store money as integer cents. The ride stores the policy reference used for its calculation. The UI label is always `FARE`; external PayID payment is not verified by Lime Wheels.
+Store money as integer cents. The ride stores the policy reference used for its calculation. The cash-first trial rounds payable fares down to 10-cent increments. The UI label is always `FARE`; external PayID payment is not verified by Lime Wheels.
 
 ## 10. Interruption and availability behavior
 
