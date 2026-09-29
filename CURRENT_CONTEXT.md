@@ -59,7 +59,7 @@ Lime Wheels uses a restrained, high-contrast palette across the product and its 
 - **Cobalt blue** `#1E40AF` — secondary accent for fine rules and interactive emphasis.
 - **White** `#FFFFFF` — high-contrast text on navy.
 
-The brand direction is simple, geometric and original: a clean sans-serif wordmark, with no imitation of another company’s typography. The LinkedIn banner uses the navy field, white `LIME`, lime `WHEELS`, and a minimal cobalt accent line.
+The brand direction is simple, geometric and original: a clean sans-serif wordmark, with no imitation of another company’s typography. The LinkedIn banner uses a dark field, lime `LIME`, and cobalt `WHEELS`.
 
 The reference frontend is `/home/jmos0905/central-hub/dave-workspace/sydremoapp`.
 
