@@ -3,12 +3,12 @@
   <desc id="description">A black LinkedIn banner with a white Lime Wheels wordmark.</desc>
   <rect width="4200" height="700" fill="#ffffff"/>
   <text
-    x="2100"
-    y="405"
+    x="3920"
+    y="185"
     font-family="Arial, Helvetica, sans-serif"
-    font-size="176"
+    font-size="122"
     font-weight="700"
-    letter-spacing="14"
-    text-anchor="middle"
-  ><tspan fill="#8CE000">LIME</tspan><tspan fill="#082A5E"> WHEELS</tspan></text>
+    letter-spacing="8"
+    text-anchor="end"
+  ><tspan fill="#8CE000">LIME</tspan><tspan dx="18" fill="#082A5E">WHEELS</tspan></text>
 </svg>
