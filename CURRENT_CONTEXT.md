@@ -50,6 +50,17 @@ This file is the working handoff for the current development cycle. It contains 
 
 ## Frontend reference inspected
 
+## Brand palette
+
+Lime Wheels uses a restrained, high-contrast palette across the product and its public materials:
+
+- **Navy** `#0F172A` — primary background and wordmark base.
+- **Lime** `#84CC16` — distinctive Lime Wheels accent and the `WHEELS` wordmark treatment.
+- **Cobalt blue** `#1E40AF` — secondary accent for fine rules and interactive emphasis.
+- **White** `#FFFFFF` — high-contrast text on navy.
+
+The brand direction is simple, geometric and original: a clean sans-serif wordmark, with no imitation of another company’s typography. The LinkedIn banner uses the navy field, white `LIME`, lime `WHEELS`, and a minimal cobalt accent line.
+
 The reference frontend is `/home/jmos0905/central-hub/dave-workspace/sydremoapp`.
 
 - Next.js App Router with TypeScript and React.
