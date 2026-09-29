@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="4200" height="700" viewBox="0 0 4200 700" role="img" aria-labelledby="title description">
   <title id="title">Lime Wheels</title>
   <desc id="description">A black LinkedIn banner with a white Lime Wheels wordmark.</desc>
-  <rect width="4200" height="700" fill="#000000"/>
+  <rect width="4200" height="700" fill="#ffffff"/>
   <text
     x="2100"
     y="405"
@@ -10,5 +10,5 @@
     font-weight="700"
     letter-spacing="14"
     text-anchor="middle"
-  ><tspan fill="#84CC16">LIME</tspan><tspan fill="#1E40AF"> WHEELS</tspan></text>
+  ><tspan fill="#8CE000">LIME</tspan><tspan fill="#082A5E"> WHEELS</tspan></text>
 </svg>

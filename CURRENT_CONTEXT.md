@@ -54,12 +54,12 @@ This file is the working handoff for the current development cycle. It contains 
 
 Lime Wheels uses a restrained, high-contrast palette across the product and its public materials:
 
-- **Navy** `#0F172A` — primary background and wordmark base.
-- **Lime** `#84CC16` — distinctive Lime Wheels accent and the `WHEELS` wordmark treatment.
-- **Cobalt blue** `#1E40AF` — secondary accent for fine rules and interactive emphasis.
+- **Navy** `#082A5E` — logo-derived primary brand colour and wordmark base.
+- **Lime** `#8CE000` — logo-derived Lime Wheels accent and the `LIME` wordmark treatment.
+- **Cobalt blue** `#1E40AF` — secondary product-UI accent for fine rules and interactive emphasis.
 - **White** `#FFFFFF` — high-contrast text on navy.
 
-The brand direction is simple, geometric and original: a clean sans-serif wordmark, with no imitation of another company’s typography. The LinkedIn banner uses a dark field, lime `LIME`, and cobalt `WHEELS`.
+The brand direction is simple, geometric and original: a clean sans-serif wordmark, with no imitation of another company’s typography. The LinkedIn banner uses a white field, logo-derived lime `LIME`, and logo-derived navy `WHEELS`.
 
 The reference frontend is `/home/jmos0905/central-hub/dave-workspace/sydremoapp`.
 
