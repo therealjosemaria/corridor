@@ -10,7 +10,7 @@ export default function CorridorShell({ children }: { children: ReactNode }) {
         <div className="relative z-[1002] mb-8 border-b border-slate-100 pb-5">
           <div className="flex items-center justify-between gap-4">
             <Link className="relative z-50 flex items-center gap-2 text-xl font-semibold tracking-[0.2em] text-slate-900" href="/">
-              <span>Lime Wheels</span>
+              <span>LIMEWHEELS</span>
               <span className="text-base tracking-normal" aria-hidden="true">🍋‍🟩🛞</span>
             </Link>
             <GlobalNavigation />
