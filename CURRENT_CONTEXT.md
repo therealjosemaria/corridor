@@ -52,6 +52,10 @@ This file is the working handoff for the current development cycle. It contains 
 
 ## Brand palette
 
+Home Screen PNG exports use the original lime and wheel characters from Google's detailed Apache-2.0 Noto 3D artwork (512px sources, never upscaled), retained with attribution in `public/brand/noto-emoji`. Rebuild with `node scripts/build-apple-icon.mjs` (uses Sharp supplied by the existing Next.js install). Noto styling differs from Apple's system emoji artwork; the two-character identity is unchanged. The flat 2D draft was replaced before committing at the user's request.
+
+The iPhone Home Screen icon keeps the original 🍋‍🟩🛞 emoji pair together on an opaque white background, not a redesigned logo. `public/apple-touch-icon.png` is the 180px Safari asset and `public/brand/lime-wheels-app-icon.png` is the 1024px export. Root metadata declares the Apple touch icon. The existing emoji browser-tab icon and in-page branding remain unchanged. No standalone display mode or service worker is introduced. After deployment, remove and re-add an old Home Screen shortcut if iOS retains its previous icon.
+
 Lime Wheels uses a restrained, high-contrast palette across the product and its public materials:
 
 - **Navy** `#082A5E` — logo-derived primary brand colour and wordmark base.
